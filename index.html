@@ -38,6 +38,8 @@
   .vacio{padding:18px;text-align:center;color:#94a3b8;font-size:14px}
   .barra{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fff;box-shadow:0 -2px 12px rgba(0,0,0,.12);padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center}
   .bt{flex:1;max-width:240px;border:0;border-radius:12px;padding:13px 10px;font:800 15px system-ui;cursor:pointer;color:#fff;background:var(--az2)}
+  .bt small{display:block;font:600 11px system-ui;opacity:.85;margin-top:2px}
+  .bt.off{background:#e2e8f0;color:#94a3b8;cursor:not-allowed}
   .bt.ve{background:var(--ve)}.bt.gr{background:#e2e8f0;color:#0f172a}
   .login{max-width:380px;margin:9vh auto 0;background:#fff;border-radius:18px;padding:24px 20px;box-shadow:0 10px 30px rgba(0,0,0,.12)}
   .login h2{margin:0 0 4px;font-size:22px}.login p{margin:0 0 16px;color:var(--gr);font-size:14px}
@@ -153,9 +155,10 @@ function pintar() {
     bloque('ok', '✓ En el centro de envío', filt(P.filter(x => x.estado === 'ok')).sort((a, b) => b.tc - a.tc), x => 'Llegó ' + diaTxt(x.tc)) +
     (P.length ? '' : '<div class="vacio" style="margin-top:20px">No tenés paquetes en el centro ahora.</div>') +
     '<div class="leyenda"><b>📦 En tu depósito:</b> ya figura <b>en camino</b> en Mercado Libre (sin demora para vos), todavía no llegó al centro.<br><b>✓ En el centro:</b> lo escaneamos al llegar, está físicamente acá.' +
-      (perm.pdf ? '<br><b>📄 Subir PDF:</b> la PC del centro escanea tus etiquetas en Mercado Libre (solo las de tus Seller ID habilitados).' : '') + '</div></main>' +
+      (perm.pdf ? '<br><b>📄 Subir PDF (Colecta):</b> la PC del centro escanea tus etiquetas en Mercado Libre (solo las de tus Seller ID habilitados).<br><b>🛵 Flex:</b> en desarrollo.' : '') + '</div></main>' +
     (perm.pdf ? '<div class="barra">' +
-      (perm.pdf ? '<button class="bt ve" id="bpdf">📄 Subir PDF</button>' : '') + '</div>' : '');
+      '<button class="bt ve" id="bpdf">📄 Subir PDF<small>Colecta · Despacho</small></button>' +
+      '<button class="bt off" id="bflex">🛵 Subir PDF<small>Flex · en desarrollo</small></button></div>' : '');
   $('#bref').onclick = () => cargar(true);
   $('#bsal').onclick = salir;
   const b = $('#bus'); b.oninput = () => { busca = b.value; const pos = b.selectionStart; pintar(); const nb = $('#bus'); nb.focus(); try { nb.setSelectionRange(pos, pos); } catch (_) {} };
@@ -163,6 +166,7 @@ function pintar() {
   document.querySelectorAll('[data-q]').forEach(el => el.onclick = () => quitar(el.dataset.q));
   if ($('#bscan')) $('#bscan').onclick = abrirEscaner;
   if ($('#bpdf')) $('#bpdf').onclick = elegirPdf;
+  if ($('#bflex')) $('#bflex').onclick = () => toast('🛵 Flex: en desarrollo, muy pronto disponible');
   document.querySelectorAll('[data-cpdf]').forEach(el => el.onclick = async () => {
     if (!confirm('¿Cancelar este PDF? La PC no lo va a escanear.')) return;
     try { await api('cancelar', { id: +el.dataset.cpdf }); cargar(true); } catch (_) { toast('No se pudo'); }
