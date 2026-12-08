@@ -131,7 +131,7 @@ function pintar() {
     '<input class="buscar" id="bus" inputmode="numeric" placeholder="🔎 Buscar número de envío" value="' + esc(busca) + '">' +
     bloque('falta', '✕ No llegaron (en el control no estaban)', filt(P.filter(x => x.estado === 'falta')).sort(orden), x => 'Registrado ' + diaTxt(x.t) + ' · control ' + diaTxt(x.tc)) +
     bloque('pendiente', '⏳ Registrados en el centro, falta controlar', filt(P.filter(x => x.estado === 'pendiente')).sort(orden), x => 'Registrado ' + (x.t ? diaTxt(x.t) : '')) +
-    bloque('camino', '🚚 Escaneados por vos, todavía no llegaron', filt(C).sort(orden), x => (x.origen === 'pdf' ? 'Del PDF ' : 'Escaneado ') + diaTxt(x.t), !!perm.editar) +
+    bloque('camino', '🚚 Escaneados por vos, todavía no llegaron', filt(C).sort(orden), x => (x.origen === 'pdf' ? 'Del PDF ' : 'Escaneado ') + diaTxt(x.t), false) +
     bloque('ok', '✓ Llegaron (controlados en el centro)', filt(P.filter(x => x.estado === 'ok')).sort((a, b) => b.tc - a.tc), x => 'Controlado ' + diaTxt(x.tc)) +
     (P.length + C.length ? '' : '<div class="vacio" style="margin-top:20px">No tenés paquetes en el centro ahora.</div>') +
     '<div class="leyenda"><b>⏳ Sin controlar:</b> figura en el centro de envío, todavía no lo verificamos a mano.<br><b>✓ Llegó:</b> lo escaneamos y está físicamente acá.<br>' +
@@ -241,16 +241,18 @@ async function idsDelPdf(file) {
     for (const it of items) { cur += it.str || ''; if (it.hasEOL || it.str === '') { if (cur.trim()) ls.push(cur.trim()); cur = ''; } }
     if (cur.trim()) ls.push(cur.trim());
     // igual que el Lector QR del centro: el nº de envío (11 dígitos solos en su línea) después de "Remitente"/"Despachar"
-    let buscar = false, antes = ids.length;
+    let rem = '', buscar = false, antes = ids.length;
     const once = (l) => { const c = l.replace(/\s/g, ''); return /^\d{11}$/.test(c) ? c : ''; };
     ls.forEach((l, i) => {
-      if (/Remitente\s*#|Despachar/i.test(l)) { buscar = true; return; }
+      const r = l.match(/Remitente\s*#\s*(\d{5,})/i);
+      if (r) { rem = r[1]; buscar = true; return; }
+      if (/Despachar/i.test(l)) { buscar = true; return; }
       if (!buscar) return;
       let c = once(l);
       if (!c && i + 1 < ls.length && /^\d{4,7}$/.test(l.replace(/\s/g, ''))) c = once(l + ls[i + 1]);
-      if (c) { ids.push(c); buscar = false; }
+      if (c) { ids.push({ id: c, rem }); buscar = false; }
     });
-    if (ids.length === antes) { const c = ls.map(once).find(Boolean); if (c) ids.push(c); }
+    if (ids.length === antes) { const c = ls.map(once).find(Boolean); if (c) ids.push({ id: c, rem }); }
   }
   return ids;
 }
@@ -261,17 +263,28 @@ async function leerPdfs(files) {
       await cargarScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
       pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     }
-    let ids = [];
-    for (const f of files) ids = ids.concat(await idsDelPdf(f));
-    ids = [...new Set(ids.filter(x => /^4\d{10}$/.test(x)))];
-    if (!ids.length) { alert('No encontré números de envío en el PDF.'); return; }
+    let pares = [];
+    for (const f of files) pares = pares.concat(await idsDelPdf(f));
+    const vistos = new Set(); pares = pares.filter(x => /^4\d{10}$/.test(x.id) && !vistos.has(x.id) && vistos.add(x.id));
+    if (!pares.length) { alert('No encontré números de envío en el PDF.'); return; }
+    // solo las etiquetas de sus Seller ID habilitados
+    const hab = new Set(D.remits || []);
+    const malos = pares.filter(x => !hab.has(x.rem));
+    if (malos.length) {
+      const porRem = {}; malos.forEach(x => { const k = x.rem ? '#' + x.rem : 'sin Seller ID'; porRem[k] = (porRem[k] || 0) + 1; });
+      const det = Object.entries(porRem).map(([k, n]) => '• ' + k + ': ' + n + ' etiqueta' + (n === 1 ? '' : 's')).join('\n');
+      if (malos.length === pares.length) { alert('⛔ Este PDF es de un Seller ID que no tenés habilitado:\n' + det + '\n\nNo se anotó nada. Si es tuyo, pedile al centro que lo habilite.'); return; }
+      alert('⛔ ' + malos.length + ' etiqueta' + (malos.length === 1 ? '' : 's') + ' de un Seller ID no habilitado (no se anotan):\n' + det);
+    }
+    pares = pares.filter(x => hab.has(x.rem));
+    const ids = pares.map(x => x.id);
     const ya = new Set([...(D.paquetes || []).map(x => x.id), ...(D.enCamino || []).map(x => x.id)]);
     const nuevos = ids.filter(x => !ya.has(x));
     if (!nuevos.length) { alert('Los ' + ids.length + ' envíos del PDF ya estaban (en el centro o en camino).'); return; }
     if (!confirm('Encontré ' + ids.length + ' envíos' + (ids.length > nuevos.length ? ' (' + (ids.length - nuevos.length) + ' ya estaban)' : '') + '.\n\n¿Anotar ' + nuevos.length + ' como "🚚 En camino"?')) return;
-    nuevos.forEach(i => pendDecl.add(i));
-    await enviarDecl('pdf');
-    toast('🚚 ' + nuevos.length + ' anotados en camino'); cargar();
+    const r = await api('declarar', { origen: 'pdf', ids: nuevos, pares: pares.filter(x => nuevos.includes(x.id)) });
+    if (r.rechazados && r.rechazados.length) alert('⛔ ' + r.rechazados.length + ' no se anotaron (Seller ID no habilitado).');
+    toast('🚚 ' + (nuevos.length - (r.rechazados || []).length) + ' anotados en camino'); cargar();
   } catch (e) { alert('No pude leer el PDF (' + (e.message || e) + ').'); }
 }
 
