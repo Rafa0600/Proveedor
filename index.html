@@ -325,6 +325,20 @@ async function leerPdfs(files) {
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (!SES) pantallaLogin();
 else { if (D) pintar(); else $('#app').innerHTML = '<div class="vacio" style="margin-top:30vh">Cargando…</div>'; cargar(); arrancar(); }
+
+/* ---------- versión nueva publicada → se recarga sola (al volver a la app, si no hay nada a medio hacer) ---------- */
+(() => {
+  if (!/^https?:/.test(location.protocol) || /localhost/.test(location.hostname)) return;
+  const firma = (t) => { let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return h; };
+  let mia = null;
+  const bajar = () => fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : null).catch(() => null);
+  bajar().then(t => { if (t) mia = firma(t); });
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden || mia === null) return;
+    const t = await bajar(); if (!t) return;
+    if (firma(t) !== mia && (!document.querySelector('.modal'))) location.reload();
+  });
+})();
 </script>
 </body>
 </html>
