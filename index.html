@@ -32,6 +32,7 @@
   .n{flex:1;min-width:0;font:600 17px ui-monospace,Menlo,Consolas,monospace}
   .n b{font-weight:900}
   .n small{display:block;font:500 12px system-ui;color:var(--gr);margin-top:2px}
+  .n .nom{display:block;font:700 14px system-ui;color:#0f172a;margin-top:2px}
   .x{border:0;background:#fee2e2;color:var(--ro);border-radius:8px;padding:6px 10px;font:700 13px system-ui;cursor:pointer}
   .vacio{padding:18px;text-align:center;color:#94a3b8;font-size:14px}
   .barra{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fff;box-shadow:0 -2px 12px rgba(0,0,0,.12);padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center}
@@ -130,10 +131,10 @@ function pintar() {
   const sinCtl = P.filter(x => x.estado !== 'ok');
   const cuenta = { ok: P.length - sinCtl.length, pendiente: sinCtl.length, camino: C.length };
   const card = (k, n, txt, col) => '<div class="card' + (filtro === k ? ' sel' : '') + '" data-f="' + k + '"><b style="color:' + col + '">' + n + '</b><span>' + txt + '</span></div>';
-  const q = busca.replace(/\D/g, '');
-  const filt = (arr) => q ? arr.filter(x => x.id.includes(q)) : arr;
+  const q = busca.replace(/\D/g, ''), qn = /[a-záéíóúñ]/i.test(busca) ? busca.trim().toLowerCase() : '';
+  const filt = (arr) => qn ? arr.filter(x => (x.nom || '').toLowerCase().includes(qn)) : q ? arr.filter(x => x.id.includes(q)) : arr;
   const fila = (x, est, sub, quitar) => '<div class="it"><div class="ic" style="background:' + EST[est].bg + ';color:' + EST[est].fg + '">' + EST[est].ic + '</div>' +
-    '<div class="n">' + numLindo(x.id) + '<small>' + sub + '</small></div>' + (quitar ? '<button class="x" data-q="' + x.id + '">✕</button>' : '') + '</div>';
+    '<div class="n">' + numLindo(x.id) + (x.nom ? '<span class="nom">' + esc(x.nom) + '</span>' : '') + '<small>' + sub + '</small></div>' + (quitar ? '<button class="x" data-q="' + x.id + '">✕</button>' : '') + '</div>';
   const bloque = (k, titulo, arr, sub, quitar) => {
     if ((filtro !== 'todos' && filtro !== k) || (!arr.length && filtro !== k)) return '';
     return '<div class="sec"><span>' + titulo + '</span><span>' + arr.length + '</span></div><div class="lista">' +
@@ -145,7 +146,7 @@ function pintar() {
     '<small>Actualizado ' + (D.ahora ? hora(D.ahora) + ':' + String(new Date(D.ahora).getSeconds()).padStart(2, '0') : '') + (D.stockT ? ' · lista del centro ' + haceTxt(D.stockT) : '') + '</small></header>' +
     '<main><div class="cards">' + card('pendiente', cuenta.pendiente, 'Sin controlar', '#e65100') +
       card('ok', cuenta.ok, 'Controlados ✓', '#2e7d32') + '</div>' +
-    '<input class="buscar" id="bus" inputmode="numeric" placeholder="🔎 Buscar número de envío" value="' + esc(busca) + '">' +
+    '<input class="buscar" id="bus" placeholder="🔎 Buscar número o nombre" value="' + esc(busca) + '">' +
     pdfsHtml() +
     bloque('pendiente', '⏳ Sin controlar', filt(sinCtl).sort(orden), x => 'Registrado ' + (x.t ? diaTxt(x.t) : '')) +
     bloque('ok', '✓ Controlados (están en el centro)', filt(P.filter(x => x.estado === 'ok')).sort((a, b) => b.tc - a.tc), x => 'Controlado ' + diaTxt(x.tc)) +
@@ -275,6 +276,13 @@ async function idsDelPdf(file) {
       if (c) { ids.push({ id: c, rem }); buscar = false; }
     });
     if (ids.length === antes) { const c = ls.map(once).find(Boolean); if (c) ids.push({ id: c, rem }); }
+    let nom = '';
+    ls.forEach((l, i) => {
+      if (nom || !/^Domicilio/i.test(ls[i + 1] || '')) return;
+      const m = l.match(/^(.+?)\s*\([^()]*\)\s*$/);
+      nom = (m ? m[1] : l).trim().slice(0, 80);
+    });
+    if (nom) for (let k = antes; k < ids.length; k++) ids[k].nom = nom;
   }
   return ids;
 }
