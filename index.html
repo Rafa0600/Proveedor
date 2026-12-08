@@ -135,8 +135,8 @@ function pintar() {
     bloque('ok', '✓ Llegaron (controlados en el centro)', filt(P.filter(x => x.estado === 'ok')).sort((a, b) => b.tc - a.tc), x => 'Controlado ' + diaTxt(x.tc)) +
     (P.length + C.length ? '' : '<div class="vacio" style="margin-top:20px">No tenés paquetes en el centro ahora.</div>') +
     '<div class="leyenda"><b>⏳ Sin controlar:</b> figura en el centro de envío, todavía no lo verificamos a mano.<br><b>✓ Llegó:</b> lo escaneamos y está físicamente acá.<br>' +
-      '<b>✕ No llegó:</b> figura en el sistema pero en el control no estaba.' + (perm.escanear || perm.pdf ? '<br><b>🚚 En camino:</b> lo escaneaste o subiste vos; todavía no figura en el centro.' : '') + '</div></main>' +
-    (perm.escanear || perm.pdf ? '<div class="barra">' + (perm.escanear ? '<button class="bt" id="bscan">📷 Escanear paquetes</button>' : '') +
+      '<b>✕ No llegó:</b> figura en el sistema pero en el control no estaba.' + (perm.pdf ? '<br><b>🚚 En camino:</b> lo subiste vos en el PDF; todavía no figura en el centro.' : '') + '</div></main>' +
+    (perm.pdf ? '<div class="barra">' +
       (perm.pdf ? '<button class="bt ve" id="bpdf">📄 Subir PDF</button>' : '') + '</div>' : '');
   $('#bref').onclick = () => cargar(true);
   $('#bsal').onclick = salir;
