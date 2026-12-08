@@ -109,6 +109,21 @@ const EST = {
   ok: { ic: '✓', bg: '#dcfce7', fg: '#2e7d32', txt: 'Llegó' },
   camino: { ic: '🚚', bg: '#e0f2fe', fg: '#0369a1', txt: 'En camino' },
 };
+const EST_PDF = { pendiente: '⏳ Esperando a la PC', tomado: '📲 Escaneando…', listo: '✓ Terminado', cancelado: '✕ Cancelado' };
+function pdfsHtml() {
+  const L = (D && D.pdfs) || [];
+  if (!L.length) return '';
+  return '<div class="sec"><span>📄 PDF mandados a la PC</span><span>' + (D.pcEnLinea ? '🟢 PC conectada' : '⚪ PC sin conectar') + '</span></div><div class="lista">' +
+    L.map(t => {
+      const c = t.cuenta || {}, hechos = t.hechos || 0;
+      const det = t.prueba
+        ? (c.prueba || 0) + ' se hubieran escaneado · ' + (c.repetido || 0) + ' ya estaban'
+        : (c.ok || 0) + ' escaneados · ' + (c.repetido || 0) + ' ya estaban' + (hechos - (c.ok || 0) - (c.repetido || 0) > 0 ? ' · ' + (hechos - (c.ok || 0) - (c.repetido || 0)) + ' con error' : '');
+      return '<div class="it"><div class="ic" style="background:' + (t.prueba ? '#f3e5f5' : '#e0f2fe') + '">' + (t.prueba ? '🧪' : '📄') + '</div><div class="n" style="font-family:system-ui;font-size:15px">' +
+        esc(String(t.nombre || '').replace(/^.*· /, '')) + '<small>' + diaTxt(t.creado) + ' · ' + (EST_PDF[t.estado] || t.estado) + ' · ' + hechos + ' de ' + t.total + '<br>' + det + '</small></div>' +
+        (t.estado === 'pendiente' ? '<button class="x" data-cpdf="' + t.id + '">Cancelar</button>' : '') + '</div>';
+    }).join('') + '</div>';
+}
 function pintar() {
   if (!D) return;
   const P = D.paquetes || [], C = D.enCamino || [], perm = D.permisos || {};
@@ -131,12 +146,13 @@ function pintar() {
     '<main><div class="cards">' + card('pendiente', cuenta.pendiente, 'Sin controlar', '#e65100') +
       card('ok', cuenta.ok, 'Llegaron ✓', '#2e7d32') + (perm.pdf || C.length ? card('camino', cuenta.camino, 'En camino', '#0369a1') : '') + '</div>' +
     '<input class="buscar" id="bus" inputmode="numeric" placeholder="🔎 Buscar número de envío" value="' + esc(busca) + '">' +
+    pdfsHtml() +
     bloque('pendiente', '⏳ Sin controlar', filt(sinCtl).sort(orden), x => 'Registrado ' + (x.t ? diaTxt(x.t) : '')) +
     bloque('camino', '🚚 En camino (de tu PDF, todavía no llegaron)', filt(C).sort(orden), x => 'Del PDF ' + diaTxt(x.t), false) +
     bloque('ok', '✓ Llegaron (controlados en el centro)', filt(P.filter(x => x.estado === 'ok')).sort((a, b) => b.tc - a.tc), x => 'Controlado ' + diaTxt(x.tc)) +
     (P.length + C.length ? '' : '<div class="vacio" style="margin-top:20px">No tenés paquetes en el centro ahora.</div>') +
     '<div class="leyenda"><b>⏳ Sin controlar:</b> figura en el centro de envío, todavía no lo verificamos a mano.<br><b>✓ Llegó:</b> lo escaneamos y está físicamente acá.' +
-      (perm.pdf ? '<br><b>🚚 En camino:</b> lo subiste vos en el PDF y todavía no figura en el centro (se borra solo al día siguiente).' : '') + '</div></main>' +
+      (perm.pdf ? '<br><b>📄 Subir PDF:</b> la PC del centro escanea tus etiquetas en Mercado Libre (solo las de tus Seller ID habilitados).' : '') + '</div></main>' +
     (perm.pdf ? '<div class="barra">' +
       (perm.pdf ? '<button class="bt ve" id="bpdf">📄 Subir PDF</button>' : '') + '</div>' : '');
   $('#bref').onclick = () => cargar(true);
@@ -146,6 +162,10 @@ function pintar() {
   document.querySelectorAll('[data-q]').forEach(el => el.onclick = () => quitar(el.dataset.q));
   if ($('#bscan')) $('#bscan').onclick = abrirEscaner;
   if ($('#bpdf')) $('#bpdf').onclick = elegirPdf;
+  document.querySelectorAll('[data-cpdf]').forEach(el => el.onclick = async () => {
+    if (!confirm('¿Cancelar este PDF? La PC no lo va a escanear.')) return;
+    try { await api('cancelar', { id: +el.dataset.cpdf }); cargar(true); } catch (_) { toast('No se pudo'); }
+  });
 }
 async function cargar(aviso) {
   if (!SES) return;
@@ -261,34 +281,35 @@ async function idsDelPdf(file) {
 }
 async function leerPdfs(files) {
   toast('Leyendo PDF…');
+  let pares = [], nombre = files.map(f => f.name).join(', ');
   try {
     if (!window.pdfjsLib) {
       await cargarScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
       pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     }
-    let pares = [];
     for (const f of files) pares = pares.concat(await idsDelPdf(f));
-    const vistos = new Set(); pares = pares.filter(x => /^4\d{10}$/.test(x.id) && !vistos.has(x.id) && vistos.add(x.id));
-    if (!pares.length) { alert('No encontré números de envío en el PDF.'); return; }
-    // solo las etiquetas de sus Seller ID habilitados
-    const hab = new Set(D.remits || []);
-    const malos = pares.filter(x => !hab.has(x.rem));
-    if (malos.length) {
-      const porRem = {}; malos.forEach(x => { const k = x.rem ? '#' + x.rem : 'sin Seller ID'; porRem[k] = (porRem[k] || 0) + 1; });
-      const det = Object.entries(porRem).map(([k, n]) => '• ' + k + ': ' + n + ' etiqueta' + (n === 1 ? '' : 's')).join('\n');
-      if (malos.length === pares.length) { alert('⛔ Este PDF es de un Seller ID que no tenés habilitado:\n' + det + '\n\nNo se anotó nada. Si es tuyo, pedile al centro que lo habilite.'); return; }
-      alert('⛔ ' + malos.length + ' etiqueta' + (malos.length === 1 ? '' : 's') + ' de un Seller ID no habilitado (no se anotan):\n' + det);
-    }
-    pares = pares.filter(x => hab.has(x.rem));
-    const ids = pares.map(x => x.id);
-    const ya = new Set([...(D.paquetes || []).map(x => x.id), ...(D.enCamino || []).map(x => x.id)]);
-    const nuevos = ids.filter(x => !ya.has(x));
-    if (!nuevos.length) { alert('Los ' + ids.length + ' envíos del PDF ya estaban (en el centro o en camino).'); return; }
-    if (!confirm('Encontré ' + ids.length + ' envíos' + (ids.length > nuevos.length ? ' (' + (ids.length - nuevos.length) + ' ya estaban)' : '') + '.\n\n¿Anotar ' + nuevos.length + ' como "🚚 En camino"?')) return;
-    const r = await api('declarar', { origen: 'pdf', ids: nuevos, pares: pares.filter(x => nuevos.includes(x.id)) });
-    if (r.rechazados && r.rechazados.length) alert('⛔ ' + r.rechazados.length + ' no se anotaron (Seller ID no habilitado).');
-    toast('🚚 ' + (nuevos.length - (r.rechazados || []).length) + ' anotados en camino'); cargar();
-  } catch (e) { alert('No pude leer el PDF (' + (e.message || e) + ').'); }
+  } catch (e) { alert('No pude leer el PDF (' + (e.message || e) + ').'); return; }
+  const vistos = new Set(); pares = pares.filter(x => /^4\d{10}$/.test(x.id) && !vistos.has(x.id) && vistos.add(x.id));
+  if (!pares.length) { alert('No encontré números de envío en el PDF.'); return; }
+  let v;
+  try { v = await api('mandar', { pares, nombre, soloVer: true }); }
+  catch (e) { alert(e.codigo === 'permiso' ? 'No tenés permiso para subir PDF.' : 'Sin conexión, probá de nuevo.'); return; }
+  const porRem = {}; v.rechazados.forEach(x => { const k = x.rem ? '#' + x.rem : 'sin Seller ID'; porRem[k] = (porRem[k] || 0) + 1; });
+  const linea = (n, txt) => n ? '• ' + n + ' ' + txt + '\n' : '';
+  let msg = (v.prueba ? '🧪 MODO PRUEBA: la PC los recorre pero NO escanea nada.\n\n' : '') +
+    'El PDF trae ' + pares.length + ' etiqueta' + (pares.length === 1 ? '' : 's') + ':\n' +
+    linea(v.nuevos.length, 'para escanear') +
+    linea(v.ya.length, 'ya escaneadas en el centro (no se mandan de nuevo)') +
+    linea(v.yaEnCola.length, 'ya mandadas, la PC las está escaneando') +
+    (v.rechazados.length ? '• ' + v.rechazados.length + ' de un Seller ID NO habilitado (no se mandan): ' + Object.entries(porRem).map(([k, n]) => k + ' (' + n + ')').join(', ') + '\n' : '');
+  if (!v.mandar) { alert(msg + '\nNo hay nada para mandar.'); return; }
+  if (!D.pcEnLinea) msg += '\n⚠ La PC del centro no está conectada ahora: se escanea cuando se conecte.\n';
+  if (!confirm(msg + '\n' + (v.prueba ? '¿Mandar la PRUEBA (' + v.mandar + ') a la PC?' : '¿Mandar ' + v.mandar + ' a escanear? La PC los recibe en Mercado Libre y no se puede deshacer.'))) return;
+  try {
+    const r = await api('mandar', { pares, nombre });
+    toast((r.prueba ? '🧪 Prueba mandada: ' : '📲 Mandados a la PC: ') + r.mandados);
+    cargar();
+  } catch (e) { alert('No se pudo mandar (' + (e.codigo || e.message) + ').'); }
 }
 
 /* ---------- inicio ---------- */
