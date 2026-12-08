@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d47a1">
+<title>Mis paquetes · Centro de envío</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root{--az:#0d47a1;--az2:#1976d2;--ve:#2e7d32;--ro:#c62828;--na:#e65100;--gr:#64748b;--bg:#f1f5f9}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:#0f172a;-webkit-tap-highlight-color:transparent}
+  header{position:sticky;top:0;z-index:5;background:linear-gradient(135deg,var(--az),var(--az2));color:#fff;padding:12px 14px calc(10px);padding-top:max(12px,env(safe-area-inset-top))}
+  header .fila{display:flex;align-items:center;gap:10px}
+  header h1{font-size:19px;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  header small{display:block;font-size:12px;opacity:.85;margin-top:2px}
+  .ib{border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:10px;padding:7px 10px;font:600 14px system-ui;cursor:pointer}
+  main{padding:12px;max-width:720px;margin:0 auto;padding-bottom:110px}
+  .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+  .card{background:#fff;border-radius:14px;padding:10px 6px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.08);cursor:pointer;border:2px solid transparent}
+  .card.sel{border-color:var(--az2)}
+  .card b{display:block;font-size:26px;line-height:1.1}
+  .card span{font-size:11px;font-weight:700;color:var(--gr);text-transform:uppercase}
+  .buscar{width:100%;padding:11px 14px;border:2px solid #cbd5e1;border-radius:12px;font:600 16px system-ui;margin-bottom:10px;background:#fff}
+  .sec{margin:14px 2px 6px;font-size:13px;font-weight:800;color:var(--gr);text-transform:uppercase;letter-spacing:.3px;display:flex;justify-content:space-between}
+  .lista{background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .it{display:flex;align-items:center;gap:10px;padding:11px 12px;border-bottom:1px solid #f1f5f9}
+  .it:last-child{border-bottom:0}
+  .ic{flex:0 0 32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:900}
+  .n{flex:1;min-width:0;font:600 17px ui-monospace,Menlo,Consolas,monospace}
+  .n b{font-weight:900}
+  .n small{display:block;font:500 12px system-ui;color:var(--gr);margin-top:2px}
+  .x{border:0;background:#fee2e2;color:var(--ro);border-radius:8px;padding:6px 10px;font:700 13px system-ui;cursor:pointer}
+  .vacio{padding:18px;text-align:center;color:#94a3b8;font-size:14px}
+  .barra{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fff;box-shadow:0 -2px 12px rgba(0,0,0,.12);padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center}
+  .bt{flex:1;max-width:240px;border:0;border-radius:12px;padding:13px 10px;font:800 15px system-ui;cursor:pointer;color:#fff;background:var(--az2)}
+  .bt.ve{background:var(--ve)}.bt.gr{background:#e2e8f0;color:#0f172a}
+  .login{max-width:380px;margin:9vh auto 0;background:#fff;border-radius:18px;padding:24px 20px;box-shadow:0 10px 30px rgba(0,0,0,.12)}
+  .login h2{margin:0 0 4px;font-size:22px}.login p{margin:0 0 16px;color:var(--gr);font-size:14px}
+  .login label{font-size:12px;font-weight:800;color:var(--gr);display:block;margin:10px 0 4px}
+  .login input{width:100%;padding:12px;border:2px solid #cbd5e1;border-radius:12px;font:600 17px system-ui}
+  .login .bt{width:100%;max-width:none;margin-top:16px}
+  .err{color:var(--ro);font-weight:700;font-size:14px;margin-top:10px;min-height:18px}
+  .modal{position:fixed;inset:0;z-index:10;background:rgba(15,23,42,.6);display:flex;align-items:flex-end;justify-content:center}
+  .hoja{background:#fff;width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:16px;padding-bottom:max(16px,env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
+  .hoja h3{margin:0 0 10px;font-size:18px;display:flex;justify-content:space-between;align-items:center}
+  #cam{width:100%;border-radius:14px;overflow:hidden;background:#000;min-height:240px}
+  #cam video{width:100%!important;border-radius:14px}
+  .ult{margin-top:10px;border-radius:12px;padding:12px;font:700 16px system-ui;min-height:48px;display:flex;align-items:center;gap:8px}
+  .man{display:flex;gap:8px;margin-top:10px}.man input{flex:1;padding:11px;border:2px solid #cbd5e1;border-radius:12px;font:600 16px system-ui}
+  .leyenda{font-size:12px;color:var(--gr);line-height:1.6;margin:14px 4px}
+  .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 16px;border-radius:10px;font-weight:700;z-index:20;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}
+  .toast.on{opacity:1}
+  @media (max-width:420px){.card b{font-size:22px}.n{font-size:15px}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toast" id="toast"></div>
+<script>
+const API = 'https://mikra-historial.rafaelassir.workers.dev/api/proveedor/';
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (t) => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const numLindo = (n) => /^\d{8,}$/.test(n) ? esc(n.slice(0, -5)) + '<b>' + esc(n.slice(-5)) + '</b>' : esc(n);
+const hora = (t) => new Date(t).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
+function diaTxt(t) {
+  const d = new Date(t), h = new Date(); h.setHours(0, 0, 0, 0); const dd = new Date(d); dd.setHours(0, 0, 0, 0);
+  const n = Math.round((h - dd) / 86400000);
+  return (n === 0 ? 'hoy' : n === 1 ? 'ayer' : d.toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'short' })) + ' ' + hora(t);
+}
+const haceTxt = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'recién' : m < 60 ? 'hace ' + m + ' min' : m < 1440 ? 'hace ' + Math.round(m / 60) + ' h' : diaTxt(t); };
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2600); }
+
+let SES = JSON.parse(localStorage.getItem('pv-ses') || 'null');      // { u, c }
+let D = JSON.parse(localStorage.getItem('pv-datos') || 'null');       // últimos datos (para abrir rápido)
+let filtro = 'todos', busca = '';
+
+async function api(ruta, body) {
+  const r = await fetch(API + ruta, { method: body ? 'POST' : 'GET', headers: { 'X-Usuario': SES.u, 'X-Clave': SES.c, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({ ok: false, error: 'red' }));
+  if (!j.ok) { const e = new Error(j.error || 'error'); e.codigo = j.error; throw e; }
+  return j;
+}
+
+/* ---------- entrar ---------- */
+function pantallaLogin(msg) {
+  $('#app').innerHTML = '<div class="login"><h2>📦 Mis paquetes</h2><p>Centro de envío · entrá con el usuario y la clave que te pasaron.</p>' +
+    '<label>Usuario</label><input id="lu" autocomplete="username" autocapitalize="none" value="' + esc(SES?.u || '') + '">' +
+    '<label>Clave</label><input id="lc" autocomplete="current-password" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX">' +
+    '<button class="bt" id="lb">Entrar</button><div class="err" id="le">' + esc(msg || '') + '</div></div>';
+  const ir = async () => {
+    const u = $('#lu').value.trim().toLowerCase(), c = $('#lc').value.trim().toUpperCase();
+    if (!u || !c) return;
+    SES = { u, c }; $('#le').textContent = 'Entrando…';
+    try { D = await api('datos'); localStorage.setItem('pv-ses', JSON.stringify(SES)); guardarD(); pintar(); arrancar(); }
+    catch (e) { SES = null; $('#le').textContent = e.codigo === 'desactivado' ? 'Tu acceso está desactivado. Consultá con el centro.' : e.codigo === 'clave' ? 'Usuario o clave incorrectos.' : 'Sin conexión, probá de nuevo.'; }
+  };
+  $('#lb').onclick = ir; $('#lc').onkeydown = (e) => { if (e.key === 'Enter') ir(); };
+}
+function salir() { if (!confirm('¿Salir? Vas a tener que volver a poner la clave.')) return; localStorage.removeItem('pv-ses'); localStorage.removeItem('pv-datos'); SES = null; D = null; pantallaLogin(); }
+const guardarD = () => { try { localStorage.setItem('pv-datos', JSON.stringify(D)); } catch (_) {} };
+
+/* ---------- lista ---------- */
+const EST = {
+  falta: { ic: '✕', bg: '#fee2e2', fg: '#c62828', txt: 'No llegó' },
+  pendiente: { ic: '⏳', bg: '#fff7ed', fg: '#e65100', txt: 'Sin controlar' },
+  ok: { ic: '✓', bg: '#dcfce7', fg: '#2e7d32', txt: 'Llegó' },
+  camino: { ic: '🚚', bg: '#e0f2fe', fg: '#0369a1', txt: 'En camino' },
+};
+function pintar() {
+  if (!D) return;
+  const P = D.paquetes || [], C = D.enCamino || [], perm = D.permisos || {};
+  const cuenta = { ok: P.filter(x => x.estado === 'ok').length, falta: P.filter(x => x.estado === 'falta').length, pendiente: P.filter(x => x.estado === 'pendiente').length, camino: C.length };
+  const card = (k, n, txt, col) => '<div class="card' + (filtro === k ? ' sel' : '') + '" data-f="' + k + '"><b style="color:' + col + '">' + n + '</b><span>' + txt + '</span></div>';
+  const q = busca.replace(/\D/g, '');
+  const filt = (arr) => q ? arr.filter(x => x.id.includes(q)) : arr;
+  const fila = (x, est, sub, quitar) => '<div class="it"><div class="ic" style="background:' + EST[est].bg + ';color:' + EST[est].fg + '">' + EST[est].ic + '</div>' +
+    '<div class="n">' + numLindo(x.id) + '<small>' + sub + '</small></div>' + (quitar ? '<button class="x" data-q="' + x.id + '">✕</button>' : '') + '</div>';
+  const bloque = (k, titulo, arr, sub, quitar) => {
+    if ((filtro !== 'todos' && filtro !== k) || (!arr.length && filtro !== k)) return '';
+    return '<div class="sec"><span>' + titulo + '</span><span>' + arr.length + '</span></div><div class="lista">' +
+      (arr.length ? arr.map(x => fila(x, k, sub(x), quitar)).join('') : '<div class="vacio">Nada acá.</div>') + '</div>';
+  };
+  const orden = (a, b) => (a.t || 0) - (b.t || 0);
+  $('#app').innerHTML =
+    '<header><div class="fila"><h1>📦 ' + esc((D.provs || []).join(' · ') || D.usuario) + '</h1><button class="ib" id="bref">↻</button><button class="ib" id="bsal">Salir</button></div>' +
+    '<small>' + (D.stockT ? 'Centro de envío actualizado ' + haceTxt(D.stockT) : 'Centro de envío') + '</small></header>' +
+    '<main><div class="cards">' + card('pendiente', cuenta.pendiente, 'Sin controlar', '#e65100') + card('falta', cuenta.falta, 'No llegó', '#c62828') +
+      card('ok', cuenta.ok, 'Llegó ✓', '#2e7d32') + card('camino', cuenta.camino, 'En camino', '#0369a1') + '</div>' +
+    '<input class="buscar" id="bus" inputmode="numeric" placeholder="🔎 Buscar número de envío" value="' + esc(busca) + '">' +
+    bloque('falta', '✕ No llegaron (en el control no estaban)', filt(P.filter(x => x.estado === 'falta')).sort(orden), x => 'Registrado ' + diaTxt(x.t) + ' · control ' + diaTxt(x.tc)) +
+    bloque('pendiente', '⏳ Registrados en el centro, falta controlar', filt(P.filter(x => x.estado === 'pendiente')).sort(orden), x => 'Registrado ' + (x.t ? diaTxt(x.t) : '')) +
+    bloque('camino', '🚚 Escaneados por vos, todavía no llegaron', filt(C).sort(orden), x => (x.origen === 'pdf' ? 'Del PDF ' : 'Escaneado ') + diaTxt(x.t), !!perm.editar) +
+    bloque('ok', '✓ Llegaron (controlados en el centro)', filt(P.filter(x => x.estado === 'ok')).sort((a, b) => b.tc - a.tc), x => 'Controlado ' + diaTxt(x.tc)) +
+    (P.length + C.length ? '' : '<div class="vacio" style="margin-top:20px">No tenés paquetes en el centro ahora.</div>') +
+    '<div class="leyenda"><b>⏳ Sin controlar:</b> figura en el centro de envío, todavía no lo verificamos a mano.<br><b>✓ Llegó:</b> lo escaneamos y está físicamente acá.<br>' +
+      '<b>✕ No llegó:</b> figura en el sistema pero en el control no estaba.' + (perm.escanear || perm.pdf ? '<br><b>🚚 En camino:</b> lo escaneaste o subiste vos; todavía no figura en el centro.' : '') + '</div></main>' +
+    (perm.escanear || perm.pdf ? '<div class="barra">' + (perm.escanear ? '<button class="bt" id="bscan">📷 Escanear paquetes</button>' : '') +
+      (perm.pdf ? '<button class="bt ve" id="bpdf">📄 Subir PDF</button>' : '') + '</div>' : '');
+  $('#bref').onclick = () => cargar(true);
+  $('#bsal').onclick = salir;
+  const b = $('#bus'); b.oninput = () => { busca = b.value; const pos = b.selectionStart; pintar(); const nb = $('#bus'); nb.focus(); try { nb.setSelectionRange(pos, pos); } catch (_) {} };
+  document.querySelectorAll('[data-f]').forEach(el => el.onclick = () => { filtro = filtro === el.dataset.f ? 'todos' : el.dataset.f; pintar(); });
+  document.querySelectorAll('[data-q]').forEach(el => el.onclick = () => quitar(el.dataset.q));
+  if ($('#bscan')) $('#bscan').onclick = abrirEscaner;
+  if ($('#bpdf')) $('#bpdf').onclick = elegirPdf;
+}
+async function cargar(aviso) {
+  if (!SES) return;
+  try { D = await api('datos'); guardarD(); if (!document.querySelector('.modal')) pintar(); if (aviso) toast('Actualizado'); }
+  catch (e) {
+    if (e.codigo === 'clave' || e.codigo === 'desactivado') { localStorage.removeItem('pv-ses'); localStorage.removeItem('pv-datos'); pantallaLogin(e.codigo === 'desactivado' ? 'Tu acceso está desactivado. Consultá con el centro.' : 'La clave cambió: pedí la nueva.'); SES = null; D = null; }
+    else if (aviso) toast('Sin conexión');
+  }
+}
+async function quitar(id) {
+  if (!confirm('¿Sacar ' + id + ' de "En camino"?')) return;
+  try { await api('quitar', { ids: [id] }); toast('Sacado'); cargar(); } catch (_) { toast('No se pudo, probá de nuevo'); }
+}
+let reloj = null;
+function arrancar() {
+  clearInterval(reloj); reloj = setInterval(() => { if (!document.hidden) cargar(); }, 20000);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && SES) cargar(); });
+
+/* ---------- sonido ---------- */
+let ctx;
+function bip(ok) {
+  try {
+    ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.connect(g); g.connect(ctx.destination);
+    o.frequency.value = ok ? 1320 : 330; o.type = ok ? 'sine' : 'square';
+    g.gain.setValueAtTime(0.25, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + (ok ? 0.15 : 0.35));
+    o.start(); o.stop(ctx.currentTime + (ok ? 0.16 : 0.36));
+  } catch (_) {}
+  try { navigator.vibrate && navigator.vibrate(ok ? 60 : [80, 60, 80]); } catch (_) {}
+}
+
+/* ---------- escanear (celu con cámara, o lector conectado) ---------- */
+let lector = null, pendDecl = new Set(), declT = null, vistosScan = new Set();
+const cargarScript = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('no cargó')); document.head.appendChild(s); });
+function numeroDe(txt) {
+  const s = String(txt || '');
+  const m = s.match(/"id"\s*:\s*"?(\d{10,12})/) || s.match(/(4\d{10})/);
+  return m ? m[1] : '';
+}
+function abrirEscaner() {
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = '<div class="hoja"><h3>📷 Escanear paquetes <button class="ib" style="background:#e2e8f0;color:#0f172a" id="ec">Listo</button></h3>' +
+    '<div id="cam"></div><div class="ult" id="eu" style="background:#f1f5f9;color:#64748b">Apuntá al código QR de la etiqueta</div>' +
+    '<div class="man"><input id="em" inputmode="numeric" placeholder="o escribí / pasá el lector"><button class="bt" style="flex:0 0 auto;max-width:none;padding:10px 16px" id="eb">OK</button></div>' +
+    '<div style="font-size:12px;color:#64748b;margin-top:8px">Cada paquete que escaneás queda como <b>🚚 En camino</b> hasta que lo controlamos en el centro.</div></div>';
+  document.body.appendChild(m);
+  const manual = () => { const v = $('#em').value; $('#em').value = ''; leido(v); };
+  $('#eb').onclick = manual; $('#em').onkeydown = (e) => { if (e.key === 'Enter') manual(); };
+  $('#ec').onclick = async () => { try { if (lector) { await lector.stop(); lector.clear(); } } catch (_) {} lector = null; m.remove(); await enviarDecl(); cargar(); };
+  (async () => {
+    try {
+      if (!window.Html5Qrcode) await cargarScript('https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js');
+      lector = new Html5Qrcode('cam');
+      await lector.start({ facingMode: 'environment' }, { fps: 10, qrbox: (w, h) => { const s = Math.floor(Math.min(w, h) * 0.75); return { width: s, height: s }; } }, (txt) => leido(txt), () => {});
+    } catch (e) { $('#cam').innerHTML = '<div class="vacio" style="color:#cbd5e1">No pude abrir la cámara (' + esc(e.message || e) + '). Escribí el número abajo.</div>'; }
+  })();
+}
+function leido(txt) {
+  const id = numeroDe(txt) || String(txt).replace(/\D/g, '');
+  const eu = $('#eu'); if (!eu) return;
+  if (!/^4\d{10}$/.test(id)) { bip(false); eu.style.background = '#fee2e2'; eu.style.color = '#c62828'; eu.textContent = '❓ No es un número de envío'; return; }
+  if (vistosScan.has(id) && Date.now() - (leido.t || 0) < 2500 && leido.u === id) return;   // la cámara lo lee varias veces seguidas
+  leido.t = Date.now(); leido.u = id;
+  const P = D.paquetes || [], C = D.enCamino || [];
+  const p = P.find(x => x.id === id);
+  let msg, bg = '#dcfce7', fg = '#166534';
+  if (p && p.estado === 'ok') msg = '✓ ' + id + ' ya llegó (controlado)';
+  else if (p) msg = '✓ ' + id + ' ya figura en el centro';
+  else if (C.find(x => x.id === id) || vistosScan.has(id)) { msg = '↺ ' + id + ' ya lo escaneaste'; bg = '#fef9c3'; fg = '#854d0e'; }
+  else { msg = '🚚 ' + id + ' anotado: lo traés'; bg = '#e0f2fe'; fg = '#0369a1'; pendDecl.add(id); clearTimeout(declT); declT = setTimeout(enviarDecl, 800); }
+  vistosScan.add(id); bip(true);
+  eu.style.background = bg; eu.style.color = fg; eu.textContent = msg + '  (' + vistosScan.size + ' escaneados)';
+}
+async function enviarDecl(origen = 'scan') {
+  if (!pendDecl.size) return;
+  const ids = [...pendDecl]; pendDecl.clear();
+  try { await api('declarar', { ids, origen }); }
+  catch (e) { ids.forEach(i => pendDecl.add(i)); toast(e.codigo === 'permiso' ? 'No tenés permiso para esto' : 'Sin conexión: se reintenta'); setTimeout(() => enviarDecl(origen), 5000); }
+}
+
+/* ---------- PDF de etiquetas ---------- */
+function elegirPdf() {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/pdf'; inp.multiple = true;
+  inp.onchange = () => inp.files.length && leerPdfs([...inp.files]);
+  inp.click();
+}
+async function idsDelPdf(file) {
+  const doc = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  const ids = [];
+  for (let p = 1; p <= doc.numPages; p++) {
+    const items = (await (await doc.getPage(p)).getTextContent()).items;
+    const ls = []; let cur = '';
+    for (const it of items) { cur += it.str || ''; if (it.hasEOL || it.str === '') { if (cur.trim()) ls.push(cur.trim()); cur = ''; } }
+    if (cur.trim()) ls.push(cur.trim());
+    // igual que el Lector QR del centro: el nº de envío (11 dígitos solos en su línea) después de "Remitente"/"Despachar"
+    let buscar = false, antes = ids.length;
+    const once = (l) => { const c = l.replace(/\s/g, ''); return /^\d{11}$/.test(c) ? c : ''; };
+    ls.forEach((l, i) => {
+      if (/Remitente\s*#|Despachar/i.test(l)) { buscar = true; return; }
+      if (!buscar) return;
+      let c = once(l);
+      if (!c && i + 1 < ls.length && /^\d{4,7}$/.test(l.replace(/\s/g, ''))) c = once(l + ls[i + 1]);
+      if (c) { ids.push(c); buscar = false; }
+    });
+    if (ids.length === antes) { const c = ls.map(once).find(Boolean); if (c) ids.push(c); }
+  }
+  return ids;
+}
+async function leerPdfs(files) {
+  toast('Leyendo PDF…');
+  try {
+    if (!window.pdfjsLib) {
+      await cargarScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+    let ids = [];
+    for (const f of files) ids = ids.concat(await idsDelPdf(f));
+    ids = [...new Set(ids.filter(x => /^4\d{10}$/.test(x)))];
+    if (!ids.length) { alert('No encontré números de envío en el PDF.'); return; }
+    const ya = new Set([...(D.paquetes || []).map(x => x.id), ...(D.enCamino || []).map(x => x.id)]);
+    const nuevos = ids.filter(x => !ya.has(x));
+    if (!nuevos.length) { alert('Los ' + ids.length + ' envíos del PDF ya estaban (en el centro o en camino).'); return; }
+    if (!confirm('Encontré ' + ids.length + ' envíos' + (ids.length > nuevos.length ? ' (' + (ids.length - nuevos.length) + ' ya estaban)' : '') + '.\n\n¿Anotar ' + nuevos.length + ' como "🚚 En camino"?')) return;
+    nuevos.forEach(i => pendDecl.add(i));
+    await enviarDecl('pdf');
+    toast('🚚 ' + nuevos.length + ' anotados en camino'); cargar();
+  } catch (e) { alert('No pude leer el PDF (' + (e.message || e) + ').'); }
+}
+
+/* ---------- inicio ---------- */
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!SES) pantallaLogin();
+else { if (D) pintar(); else $('#app').innerHTML = '<div class="vacio" style="margin-top:30vh">Cargando…</div>'; cargar(); arrancar(); }
+</script>
+</body>
+</html>
