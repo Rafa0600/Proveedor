@@ -26,6 +26,7 @@
   .buscar{width:100%;padding:11px 14px;border:2px solid #cbd5e1;border-radius:12px;font:600 16px system-ui;margin-bottom:10px;background:#fff}
   .sec{margin:14px 2px 6px;font-size:13px;font-weight:800;color:var(--gr);text-transform:uppercase;letter-spacing:.3px;display:flex;justify-content:space-between}
   .lista{background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .ven{color:inherit;text-decoration:underline dotted #94a3b8;text-underline-offset:3px}
   .it{display:flex;align-items:center;gap:10px;padding:11px 12px;border-bottom:1px solid #f1f5f9}
   .it:last-child{border-bottom:0}
   .ic{flex:0 0 32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:900}
@@ -137,7 +138,7 @@ function pintar() {
   const q = busca.replace(/\D/g, ''), qn = /[a-záéíóúñ]/i.test(busca) ? busca.trim().toLowerCase() : '';
   const filt = (arr) => qn ? arr.filter(x => (x.nom || '').toLowerCase().includes(qn)) : q ? arr.filter(x => x.id.includes(q)) : arr;
   const fila = (x, est, sub, quitar) => '<div class="it"><div class="ic" style="background:' + EST[est].bg + ';color:' + EST[est].fg + '">' + EST[est].ic + '</div>' +
-    '<div class="n"><div class="l1"><span>' + numLindo(x.id) + '</span>' + (x.nom ? '<span class="nom">' + esc(x.nom) + '</span>' : '') + '</div><small>' + sub + '</small></div>' + (quitar ? '<button class="x" data-q="' + x.id + '">✕</button>' : '') + '</div>';
+    '<div class="n"><div class="l1"><a class="ven" href="https://vendedores.mercadolibre.com.ar/ventas/omni/listado?filters=&sort=DATE_CLOSED_DESC&subFilters=&search=' + x.id + '" target="_blank" rel="noopener">' + numLindo(x.id) + '</a>' + (x.nom ? '<span class="nom">' + esc(x.nom) + '</span>' : '') + '</div><small>' + sub + '</small></div>' + (quitar ? '<button class="x" data-q="' + x.id + '">✕</button>' : '') + '</div>';
   const bloque = (k, titulo, arr, sub, quitar) => {
     if ((filtro !== 'todos' && filtro !== k) || (!arr.length && filtro !== k)) return '';
     return '<div class="sec"><span>' + titulo + '</span><span>' + arr.length + '</span></div><div class="lista">' +
