@@ -154,7 +154,7 @@ function pintar() {
     bloque('pendiente', '📦 En tu depósito', filt(sinCtl).sort(orden), x => 'Registrado ' + (x.t ? diaTxt(x.t) : '')) +
     bloque('ok', '✓ En el centro de envío', filt(P.filter(x => x.estado === 'ok')).sort((a, b) => b.tc - a.tc), x => 'Llegó ' + diaTxt(x.tc)) +
     (P.length ? '' : '<div class="vacio" style="margin-top:20px">No tenés paquetes en el centro ahora.</div>') +
-    '<div class="leyenda"><b>📦 En tu depósito:</b> ya figura <b>en camino</b> en Mercado Libre (sin demora para vos), todavía no llegó al centro.<br><b>✓ En el centro:</b> lo escaneamos al llegar, está físicamente acá.' +
+    '<div class="leyenda"><b>📦 En tu depósito:</b> ya figura <b>en camino</b> en Mercado Libre (sin demora para vos), todavía no llegó al centro.<br><b>✓ En el centro:</b> lo escaneamos al llegar, está físicamente acá. Lo que traés directo al local (sin PDF) aparece acá directamente.' +
       (perm.pdf ? '<br><b>📄 Subir PDF (Colecta):</b> la PC del centro escanea tus etiquetas en Mercado Libre (solo las de tus Seller ID habilitados).<br><b>🛵 Flex:</b> en desarrollo.' : '') + '</div></main>' +
     (perm.pdf ? '<div class="barra">' +
       '<button class="bt ve" id="bpdf">📄 Subir PDF<small>Colecta · Despacho</small></button>' +
