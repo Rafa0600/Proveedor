@@ -32,7 +32,8 @@
   .n{flex:1;min-width:0;font:600 17px ui-monospace,Menlo,Consolas,monospace}
   .n b{font-weight:900}
   .n small{display:block;font:500 12px system-ui;color:var(--gr);margin-top:2px}
-  .n .nom{display:block;font:700 14px system-ui;color:#0f172a;margin-top:2px}
+  .n .l1{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+  .n .nom{font:700 15px system-ui;color:#0f172a;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:60%}
   .x{border:0;background:#fee2e2;color:var(--ro);border-radius:8px;padding:6px 10px;font:700 13px system-ui;cursor:pointer}
   .vacio{padding:18px;text-align:center;color:#94a3b8;font-size:14px}
   .barra{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fff;box-shadow:0 -2px 12px rgba(0,0,0,.12);padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center}
@@ -134,7 +135,7 @@ function pintar() {
   const q = busca.replace(/\D/g, ''), qn = /[a-záéíóúñ]/i.test(busca) ? busca.trim().toLowerCase() : '';
   const filt = (arr) => qn ? arr.filter(x => (x.nom || '').toLowerCase().includes(qn)) : q ? arr.filter(x => x.id.includes(q)) : arr;
   const fila = (x, est, sub, quitar) => '<div class="it"><div class="ic" style="background:' + EST[est].bg + ';color:' + EST[est].fg + '">' + EST[est].ic + '</div>' +
-    '<div class="n">' + numLindo(x.id) + (x.nom ? '<span class="nom">' + esc(x.nom) + '</span>' : '') + '<small>' + sub + '</small></div>' + (quitar ? '<button class="x" data-q="' + x.id + '">✕</button>' : '') + '</div>';
+    '<div class="n"><div class="l1"><span>' + numLindo(x.id) + '</span>' + (x.nom ? '<span class="nom">' + esc(x.nom) + '</span>' : '') + '</div><small>' + sub + '</small></div>' + (quitar ? '<button class="x" data-q="' + x.id + '">✕</button>' : '') + '</div>';
   const bloque = (k, titulo, arr, sub, quitar) => {
     if ((filtro !== 'todos' && filtro !== k) || (!arr.length && filtro !== k)) return '';
     return '<div class="sec"><span>' + titulo + '</span><span>' + arr.length + '</span></div><div class="lista">' +
@@ -279,8 +280,9 @@ async function idsDelPdf(file) {
     let nom = '';
     ls.forEach((l, i) => {
       if (nom || !/^Domicilio/i.test(ls[i + 1] || '')) return;
-      const m = l.match(/^(.+?)\s*\([^()]*\)\s*$/);
-      nom = (m ? m[1] : l).trim().slice(0, 80);
+      // "Nombre Apellido (NICK)" o, si no entra, "Nombre Apellido" en una línea y "(NICK)" en la siguiente
+      const m = l.match(/^(.*?)\s*\([^()]*\)\s*$/);
+      nom = (m ? (m[1].trim() || ls[i - 1] || '') : l).replace(/\([^()]*\)/g, '').trim().slice(0, 80);
     });
     if (nom) for (let k = antes; k < ids.length; k++) ids[k].nom = nom;
   }
