@@ -107,7 +107,7 @@ const guardarD = () => { try { localStorage.setItem('pv-datos', JSON.stringify(D
 /* ---------- lista ---------- */
 const EST = {
   falta: { ic: '✕', bg: '#fee2e2', fg: '#c62828', txt: 'No llegó' },
-  pendiente: { ic: '⏳', bg: '#fff7ed', fg: '#e65100', txt: 'Sin controlar' },
+  pendiente: { ic: '📦', bg: '#fff7ed', fg: '#e65100', txt: 'En tu depósito' },
   ok: { ic: '✓', bg: '#dcfce7', fg: '#2e7d32', txt: 'Llegó' },
   camino: { ic: '🚚', bg: '#e0f2fe', fg: '#0369a1', txt: 'En camino' },
 };
@@ -145,14 +145,14 @@ function pintar() {
   $('#app').innerHTML =
     '<header><div class="fila"><h1>📦 ' + esc((D.provs || []).join(' · ') || D.usuario) + '</h1><button class="ib" id="bref">↻</button><button class="ib" id="bsal">Salir</button></div>' +
     '<small>Actualizado ' + (D.ahora ? hora(D.ahora) + ':' + String(new Date(D.ahora).getSeconds()).padStart(2, '0') : '') + (D.stockT ? ' · lista del centro ' + haceTxt(D.stockT) : '') + '</small></header>' +
-    '<main><div class="cards">' + card('pendiente', cuenta.pendiente, 'Sin controlar', '#e65100') +
-      card('ok', cuenta.ok, 'Controlados ✓', '#2e7d32') + '</div>' +
+    '<main><div class="cards">' + card('pendiente', cuenta.pendiente, 'En tu depósito', '#e65100') +
+      card('ok', cuenta.ok, 'En el centro ✓', '#2e7d32') + '</div>' +
     '<input class="buscar" id="bus" placeholder="🔎 Buscar número o nombre" value="' + esc(busca) + '">' +
     pdfsHtml() +
-    bloque('pendiente', '⏳ Sin controlar', filt(sinCtl).sort(orden), x => 'Registrado ' + (x.t ? diaTxt(x.t) : '')) +
-    bloque('ok', '✓ Controlados (están en el centro)', filt(P.filter(x => x.estado === 'ok')).sort((a, b) => b.tc - a.tc), x => 'Controlado ' + diaTxt(x.tc)) +
+    bloque('pendiente', '📦 En tu depósito', filt(sinCtl).sort(orden), x => 'Registrado ' + (x.t ? diaTxt(x.t) : '')) +
+    bloque('ok', '✓ En el centro de envío', filt(P.filter(x => x.estado === 'ok')).sort((a, b) => b.tc - a.tc), x => 'Llegó ' + diaTxt(x.tc)) +
     (P.length ? '' : '<div class="vacio" style="margin-top:20px">No tenés paquetes en el centro ahora.</div>') +
-    '<div class="leyenda"><b>⏳ Sin controlar:</b> figura en el centro de envío, todavía no lo verificamos a mano.<br><b>✓ Controlado:</b> lo escaneamos y está físicamente acá.' +
+    '<div class="leyenda"><b>📦 En tu depósito:</b> ya figura <b>en camino</b> en Mercado Libre (sin demora para vos), todavía no llegó al centro.<br><b>✓ En el centro:</b> lo escaneamos al llegar, está físicamente acá.' +
       (perm.pdf ? '<br><b>📄 Subir PDF:</b> la PC del centro escanea tus etiquetas en Mercado Libre (solo las de tus Seller ID habilitados).' : '') + '</div></main>' +
     (perm.pdf ? '<div class="barra">' +
       (perm.pdf ? '<button class="bt ve" id="bpdf">📄 Subir PDF</button>' : '') + '</div>' : '');
@@ -236,7 +236,7 @@ function leido(txt) {
   const P = D.paquetes || [], C = D.enCamino || [];
   const p = P.find(x => x.id === id);
   let msg, bg = '#dcfce7', fg = '#166534';
-  if (p && p.estado === 'ok') msg = '✓ ' + id + ' ya llegó (controlado)';
+  if (p && p.estado === 'ok') msg = '✓ ' + id + ' ya llegó al centro';
   else if (p) msg = '✓ ' + id + ' ya figura en el centro';
   else if (C.find(x => x.id === id) || vistosScan.has(id)) { msg = '↺ ' + id + ' ya lo escaneaste'; bg = '#fef9c3'; fg = '#854d0e'; }
   else { msg = '🚚 ' + id + ' anotado: lo traés'; bg = '#e0f2fe'; fg = '#0369a1'; pendDecl.add(id); clearTimeout(declT); declT = setTimeout(enviarDecl, 800); }
