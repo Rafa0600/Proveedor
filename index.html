@@ -17,11 +17,12 @@
   header small{display:block;font-size:12px;opacity:.85;margin-top:2px}
   .ib{border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:10px;padding:7px 10px;font:600 14px system-ui;cursor:pointer}
   main{padding:12px;max-width:720px;margin:0 auto;padding-bottom:110px}
-  .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
-  .card{background:#fff;border-radius:14px;padding:10px 6px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.08);cursor:pointer;border:2px solid transparent}
+  .cards{display:flex;gap:6px;margin-bottom:10px}
+  .card{flex:1;background:#fff;border-radius:10px;padding:6px 8px;display:flex;align-items:baseline;justify-content:center;gap:6px;box-shadow:0 1px 2px rgba(0,0,0,.08);cursor:pointer;border:2px solid transparent;white-space:nowrap}
   .card.sel{border-color:var(--az2)}
-  .card b{display:block;font-size:26px;line-height:1.1}
-  .card span{font-size:11px;font-weight:700;color:var(--gr);text-transform:uppercase}
+  .card b{font-size:18px;line-height:1.1}
+  .card span{font-size:12px;font-weight:700;color:var(--gr)}
+  .ib.girando{animation:gira .8s linear infinite}@keyframes gira{to{transform:rotate(360deg)}}
   .buscar{width:100%;padding:11px 14px;border:2px solid #cbd5e1;border-radius:12px;font:600 16px system-ui;margin-bottom:10px;background:#fff}
   .sec{margin:14px 2px 6px;font-size:13px;font-weight:800;color:var(--gr);text-transform:uppercase;letter-spacing:.3px;display:flex;justify-content:space-between}
   .lista{background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.08)}
@@ -52,7 +53,7 @@
   .leyenda{font-size:12px;color:var(--gr);line-height:1.6;margin:14px 4px}
   .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 16px;border-radius:10px;font-weight:700;z-index:20;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}
   .toast.on{opacity:1}
-  @media (max-width:420px){.card b{font-size:22px}.n{font-size:15px}}
+  @media (max-width:420px){.card b{font-size:16px}.card span{font-size:11px}.n{font-size:15px}}
 </style>
 </head>
 <body>
@@ -111,7 +112,8 @@ const EST = {
 function pintar() {
   if (!D) return;
   const P = D.paquetes || [], C = D.enCamino || [], perm = D.permisos || {};
-  const cuenta = { ok: P.filter(x => x.estado === 'ok').length, falta: P.filter(x => x.estado === 'falta').length, pendiente: P.filter(x => x.estado === 'pendiente').length, camino: C.length };
+  const sinCtl = P.filter(x => x.estado !== 'ok');
+  const cuenta = { ok: P.length - sinCtl.length, pendiente: sinCtl.length, camino: C.length };
   const card = (k, n, txt, col) => '<div class="card' + (filtro === k ? ' sel' : '') + '" data-f="' + k + '"><b style="color:' + col + '">' + n + '</b><span>' + txt + '</span></div>';
   const q = busca.replace(/\D/g, '');
   const filt = (arr) => q ? arr.filter(x => x.id.includes(q)) : arr;
@@ -125,17 +127,16 @@ function pintar() {
   const orden = (a, b) => (a.t || 0) - (b.t || 0);
   $('#app').innerHTML =
     '<header><div class="fila"><h1>📦 ' + esc((D.provs || []).join(' · ') || D.usuario) + '</h1><button class="ib" id="bref">↻</button><button class="ib" id="bsal">Salir</button></div>' +
-    '<small>' + (D.stockT ? 'Centro de envío actualizado ' + haceTxt(D.stockT) : 'Centro de envío') + '</small></header>' +
-    '<main><div class="cards">' + card('pendiente', cuenta.pendiente, 'Sin controlar', '#e65100') + card('falta', cuenta.falta, 'No llegó', '#c62828') +
-      card('ok', cuenta.ok, 'Llegó ✓', '#2e7d32') + card('camino', cuenta.camino, 'En camino', '#0369a1') + '</div>' +
+    '<small>Actualizado ' + (D.ahora ? hora(D.ahora) + ':' + String(new Date(D.ahora).getSeconds()).padStart(2, '0') : '') + (D.stockT ? ' · lista del centro ' + haceTxt(D.stockT) : '') + '</small></header>' +
+    '<main><div class="cards">' + card('pendiente', cuenta.pendiente, 'Sin controlar', '#e65100') +
+      card('ok', cuenta.ok, 'Llegaron ✓', '#2e7d32') + (perm.pdf || C.length ? card('camino', cuenta.camino, 'En camino', '#0369a1') : '') + '</div>' +
     '<input class="buscar" id="bus" inputmode="numeric" placeholder="🔎 Buscar número de envío" value="' + esc(busca) + '">' +
-    bloque('falta', '✕ No llegaron (en el control no estaban)', filt(P.filter(x => x.estado === 'falta')).sort(orden), x => 'Registrado ' + diaTxt(x.t) + ' · control ' + diaTxt(x.tc)) +
-    bloque('pendiente', '⏳ Registrados en el centro, falta controlar', filt(P.filter(x => x.estado === 'pendiente')).sort(orden), x => 'Registrado ' + (x.t ? diaTxt(x.t) : '')) +
-    bloque('camino', '🚚 Escaneados por vos, todavía no llegaron', filt(C).sort(orden), x => (x.origen === 'pdf' ? 'Del PDF ' : 'Escaneado ') + diaTxt(x.t), false) +
+    bloque('pendiente', '⏳ Sin controlar', filt(sinCtl).sort(orden), x => 'Registrado ' + (x.t ? diaTxt(x.t) : '')) +
+    bloque('camino', '🚚 En camino (de tu PDF, todavía no llegaron)', filt(C).sort(orden), x => 'Del PDF ' + diaTxt(x.t), false) +
     bloque('ok', '✓ Llegaron (controlados en el centro)', filt(P.filter(x => x.estado === 'ok')).sort((a, b) => b.tc - a.tc), x => 'Controlado ' + diaTxt(x.tc)) +
     (P.length + C.length ? '' : '<div class="vacio" style="margin-top:20px">No tenés paquetes en el centro ahora.</div>') +
-    '<div class="leyenda"><b>⏳ Sin controlar:</b> figura en el centro de envío, todavía no lo verificamos a mano.<br><b>✓ Llegó:</b> lo escaneamos y está físicamente acá.<br>' +
-      '<b>✕ No llegó:</b> figura en el sistema pero en el control no estaba.' + (perm.pdf ? '<br><b>🚚 En camino:</b> lo subiste vos en el PDF; todavía no figura en el centro.' : '') + '</div></main>' +
+    '<div class="leyenda"><b>⏳ Sin controlar:</b> figura en el centro de envío, todavía no lo verificamos a mano.<br><b>✓ Llegó:</b> lo escaneamos y está físicamente acá.' +
+      (perm.pdf ? '<br><b>🚚 En camino:</b> lo subiste vos en el PDF y todavía no figura en el centro (se borra solo al día siguiente).' : '') + '</div></main>' +
     (perm.pdf ? '<div class="barra">' +
       (perm.pdf ? '<button class="bt ve" id="bpdf">📄 Subir PDF</button>' : '') + '</div>' : '');
   $('#bref').onclick = () => cargar(true);
@@ -148,11 +149,13 @@ function pintar() {
 }
 async function cargar(aviso) {
   if (!SES) return;
-  try { D = await api('datos'); guardarD(); if (!document.querySelector('.modal')) pintar(); if (aviso) toast('Actualizado'); }
+  if (aviso) { const b = $('#bref'); if (b) { b.classList.add('girando'); b.disabled = true; } }
+  try { D = await api('datos'); guardarD(); if (!document.querySelector('.modal')) pintar(); if (aviso) toast('✓ Actualizado ' + hora(Date.now())); }
   catch (e) {
     if (e.codigo === 'clave' || e.codigo === 'desactivado') { localStorage.removeItem('pv-ses'); localStorage.removeItem('pv-datos'); pantallaLogin(e.codigo === 'desactivado' ? 'Tu acceso está desactivado. Consultá con el centro.' : 'La clave cambió: pedí la nueva.'); SES = null; D = null; }
     else if (aviso) toast('Sin conexión');
   }
+  const b = $('#bref'); if (b) { b.classList.remove('girando'); b.disabled = false; }
 }
 async function quitar(id) {
   if (!confirm('¿Sacar ' + id + ' de "En camino"?')) return;
@@ -160,7 +163,7 @@ async function quitar(id) {
 }
 let reloj = null;
 function arrancar() {
-  clearInterval(reloj); reloj = setInterval(() => { if (!document.hidden) cargar(); }, 20000);
+  clearInterval(reloj); reloj = setInterval(() => { if (!document.hidden) cargar(); }, 10000);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && SES) cargar(); });
 
