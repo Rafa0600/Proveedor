@@ -170,7 +170,7 @@ function flexHtml() {
   const fila = (x, est) => '<div class="it"><div class="ic" style="background:' + EST[est].bg + ';color:' + EST[est].fg + '">' + EST[est].ic + '</div>' +
     '<div class="n"><div class="l1"><a class="ven" href="https://vendedores.mercadolibre.com.ar/ventas/omni/listado?filters=&sort=DATE_CLOSED_DESC&subFilters=&search=' + x.id + '" target="_blank" rel="noopener">' + numLindo(x.id) + '</a>' +
     (x.dest ? '<span class="nom">' + esc(x.dest) + '</span>' : '') + '</div><small>' + zonaChip(x.zona) + (x.precio ? plata(x.precio) + ' · ' : '') + esc([...new Set([x.barrio || x.partido, x.loc].filter(Boolean).map(t => t.trim()))].filter((t, i, A) => A.findIndex(u => u.toLowerCase() === t.toLowerCase()) === i).join(', ')) +
-    ' · ' + (est === 'ok' ? 'Llegó ' + diaTxt(x.tc) : est === 'falta' ? 'No llegó (' + diaTxt(x.tc) + ')' : 'Subido ' + diaTxt(x.t)) + '</small></div></div>';
+    ' · ' + (est === 'ok' ? 'Llegó ' + diaTxt(x.tc) + (x.sal ? ' · 🚚 salió a reparto ' + diaTxt(x.sal) : '') : est === 'falta' ? 'No llegó (' + diaTxt(x.tc) + ')' : 'Subido ' + diaTxt(x.t)) + '</small></div></div>';
   const bloque = (k, titulo, arr, estDe) => {
     if ((filtro !== 'todos' && filtro !== k) || (!arr.length && filtro !== k)) return '';
     return '<div class="sec"><span>' + titulo + '</span><span>' + arr.length + '</span></div><div class="lista">' +
