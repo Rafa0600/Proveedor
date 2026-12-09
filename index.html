@@ -56,6 +56,14 @@
   .ult{margin-top:10px;border-radius:12px;padding:12px;font:700 16px system-ui;min-height:48px;display:flex;align-items:center;gap:8px}
   .man{display:flex;gap:8px;margin-top:10px}.man input{flex:1;padding:11px;border:2px solid #cbd5e1;border-radius:12px;font:600 16px system-ui}
   .leyenda{font-size:12px;color:var(--gr);line-height:1.6;margin:14px 4px}
+  .cta{background:#fff;border-radius:14px;padding:14px;margin:10px 0;box-shadow:0 1px 3px rgba(0,0,0,.08);text-align:center}
+  .cta b.m{display:block;font-size:30px}
+  .cta button{margin-top:8px;border:0;border-radius:10px;padding:10px 14px;font:700 14px system-ui;background:#1e293b;color:#fff;cursor:pointer}
+  .precios{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}
+  .precios div{background:#fff;border-radius:10px;padding:8px 2px;text-align:center;font:700 14px system-ui}
+  #ccv{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:30;display:flex;align-items:flex-end;justify-content:center}
+  #ccv>div{background:#f1f5f9;border-radius:18px 18px 0 0;width:100%;max-width:520px;max-height:88vh;overflow:auto;padding:16px}
+  .mv{display:flex;gap:8px;background:#fff;border-radius:10px;padding:10px;margin-top:6px;font-size:14px}
   .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 16px;border-radius:10px;font-weight:700;z-index:20;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}
   .toast.on{opacity:1}
   .tabs{display:flex;gap:6px;margin-bottom:10px;background:#e2e8f0;border-radius:12px;padding:4px}
@@ -156,14 +164,31 @@ function flexHtml() {
     return '<div class="sec"><span>' + titulo + '</span><span>' + arr.length + '</span></div><div class="lista">' +
       (arr.length ? arr.map(x => fila(x, estDe(x))).join('') : '<div class="vacio">Nada acá.</div>') + '</div>';
   };
-  return '<div class="cards">' + card('pendiente', dep.length, 'En tu depósito', '#e65100') + card('ok', ok.length, 'En el centro ✓', '#2e7d32') + '</div>' +
+  const cu = D.flexCuenta || { saldo: 0, zonas: {} }, pr = D.flexPrecios || {};
+  return '<div class="cta"><span style="color:var(--gr)">' + (cu.saldo > 0 ? 'Debés' : cu.saldo < 0 ? 'Tenés a favor' : 'Estás al día') + '</span><b class="m" style="color:' + (cu.saldo > 0 ? '#c62828' : '#2e7d32') + '">' + plata(Math.abs(cu.saldo)) + '</b>' +
+      '<small style="color:var(--gr)">' + ['caba', 'c1', 'c2', 'c3', ''].filter(z => (cu.zonas || {})[z]).map(z => (ZONA[z] || ZONA[''])[0] + ' ' + cu.zonas[z].n + ' = ' + plata(cu.zonas[z].monto)).join(' · ') + '</small>' +
+      '<br><button id="bcc">📒 Ver cuenta corriente</button></div>' +
+    '<div class="sec"><span>💲 Tus precios por envío</span></div><div class="precios">' + ['caba', 'c1', 'c2', 'c3'].map(z => '<div>' + zonaChip(z) + '<br>' + plata(pr[z]) + '</div>').join('') + '</div>' +
+    '<div class="cards">' + card('pendiente', dep.length, 'En tu depósito', '#e65100') + card('ok', ok.length, 'En el centro ✓', '#2e7d32') + '</div>' +
     (ok.length ? '<div class="zonas">' + ['caba', 'c1', 'c2', 'c3', ''].filter(z => porZona[z]).map(z => '<span>' + zonaChip(z) + porZona[z] + '</span>').join('') + '<span>Total ' + plata(total) + '</span></div>' : '') +
     '<input class="buscar" id="bus" placeholder="🔎 Buscar número, nombre o localidad" value="' + esc(busca) + '">' +
     bloque('pendiente', '📦 En tu depósito', filt(dep).sort((a, b) => a.t - b.t), x => x.estado === 'falta' ? 'falta' : 'pendiente') +
     bloque('ok', '✓ En el centro de envío', filt(ok).sort((a, b) => b.tc - a.tc), () => 'ok') +
     (F.length ? '' : '<div class="vacio" style="margin-top:20px">Todavía no subiste etiquetas Flex.<br>Tocá <b>🛵 Subir PDF Flex</b> abajo.</div>') +
-    '<div class="leyenda"><b>🛵 Flex:</b> subís el PDF de etiquetas Flex y quedan anotadas con su zona y precio (CABA ' + plata((D.flexPrecios || {}).caba) + ' · 1er cordón ' + plata((D.flexPrecios || {}).c1) +
-    ' · 2do ' + plata((D.flexPrecios || {}).c2) + ' · 3er ' + plata((D.flexPrecios || {}).c3) + '). Cuando las traés, las controlamos y pasan a <b>✓ En el centro</b>.</div>';
+    '<div class="leyenda"><b>🛵 Flex:</b> subís el PDF de etiquetas Flex y quedan anotadas con su zona y precio. Cuando las traés, las controlamos y pasan a <b>✓ En el centro</b>: recién ahí se suman a tu cuenta.</div>';
+}
+async function verCuentaCte() {
+  const v = document.createElement('div'); v.id = 'ccv'; v.innerHTML = '<div><div class="vacio">Cargando tu cuenta…</div></div>'; document.body.appendChild(v);
+  v.onclick = (e) => { if (e.target === v || e.target.closest('[data-cerrar]')) v.remove(); };
+  let m; try { m = await api('cuenta'); } catch (e) { v.firstChild.innerHTML = '<div class="vacio">No se pudo cargar: ' + esc(e.message) + '</div><button class="bt" data-cerrar style="width:100%;background:#475569">Cerrar</button>'; return; }
+  v.firstChild.innerHTML = '<div style="font:800 20px system-ui">📒 Tu cuenta corriente</div>' +
+    '<div class="cta"><span style="color:var(--gr)">' + (m.saldo > 0 ? 'Debés' : m.saldo < 0 ? 'Tenés a favor' : 'Estás al día') + '</span><b class="m" style="color:' + (m.saldo > 0 ? '#c62828' : '#2e7d32') + '">' + plata(Math.abs(m.saldo)) + '</b></div>' +
+    (m.movs.length ? m.movs.slice().reverse().map(x => '<div class="mv"><div style="flex:1">' +
+      (x.tipo === 'cargo' ? '🛵 <b>' + x.n + ' envío' + (x.n === 1 ? '' : 's') + '</b> · ' + x.dia.split('-').reverse().slice(0, 2).join('/') + '<br><small style="color:var(--gr)">' + ['caba', 'c1', 'c2', 'c3', ''].filter(z => x.zonas[z]).map(z => (ZONA[z] || ZONA[''])[0] + ' ' + x.zonas[z].n + ' = ' + plata(x.zonas[z].monto)).join(' · ') + '</small>'
+        : '💵 <b>Pago</b> · ' + diaTxt(x.t) + (x.nota ? '<br><small style="color:var(--gr)">' + esc(x.nota) + '</small>' : '')) +
+      '</div><div style="text-align:right"><b style="color:' + (x.tipo === 'cargo' ? '#c62828' : '#2e7d32') + '">' + (x.tipo === 'cargo' ? '+' : '−') + plata(x.monto) + '</b><br><small style="color:var(--gr)">saldo ' + plata(x.saldo) + '</small></div></div>').join('')
+      : '<div class="vacio">Todavía no hay movimientos.</div>') +
+    '<button class="bt" data-cerrar style="width:100%;margin-top:12px;background:#475569">Cerrar</button>';
 }
 function pintar() {
   if (!D) return;
@@ -206,6 +231,7 @@ function pintar() {
   if ($('#bscan')) $('#bscan').onclick = abrirEscaner;
   if ($('#bpdf')) $('#bpdf').onclick = elegirPdf;
   if ($('#bflex')) $('#bflex').onclick = perm.flex ? elegirFlex : () => toast('🛵 Flex: pedile al centro que te lo habilite');
+  if ($('#bcc')) $('#bcc').onclick = verCuentaCte;
   document.querySelectorAll('[data-v]').forEach(el => el.onclick = () => { vista = el.dataset.v; localStorage.setItem('pv-vista', vista); filtro = 'todos'; busca = ''; pintar(); });
   document.querySelectorAll('[data-cpdf]').forEach(el => el.onclick = async () => {
     if (!confirm('¿Cancelar este PDF? La PC no lo va a escanear.')) return;
