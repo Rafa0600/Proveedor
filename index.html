@@ -58,6 +58,12 @@
   .leyenda{font-size:12px;color:var(--gr);line-height:1.6;margin:14px 4px}
   .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 16px;border-radius:10px;font-weight:700;z-index:20;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}
   .toast.on{opacity:1}
+  .tabs{display:flex;gap:6px;margin-bottom:10px;background:#e2e8f0;border-radius:12px;padding:4px}
+  .tabs button{flex:1;border:0;border-radius:9px;padding:9px;font:800 14px system-ui;background:transparent;color:var(--gr);cursor:pointer}
+  .tabs button.on{background:#fff;color:#0f172a;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+  .zn{display:inline-block;border-radius:6px;padding:1px 6px;font:800 11px system-ui;margin-right:4px}
+  .zonas{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+  .zonas span{background:#fff;border-radius:10px;padding:5px 9px;font:700 12px system-ui;box-shadow:0 1px 2px rgba(0,0,0,.08)}
   @media (max-width:420px){.card b{font-size:16px}.card span{font-size:11px}.n{font-size:15px}}
 </style>
 </head>
@@ -80,7 +86,7 @@ function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add
 
 let SES = JSON.parse(localStorage.getItem('pv-ses') || 'null');      // { u, c }
 let D = JSON.parse(localStorage.getItem('pv-datos') || 'null');       // últimos datos (para abrir rápido)
-let filtro = 'todos', busca = '';
+let filtro = 'todos', busca = '', vista = localStorage.getItem('pv-vista') || 'colecta';
 
 async function api(ruta, body) {
   const r = await fetch(API + ruta, { method: body ? 'POST' : 'GET', headers: { 'X-Usuario': SES.u, 'X-Clave': SES.c, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
@@ -129,6 +135,36 @@ function pdfsHtml() {
         (t.estado === 'pendiente' ? '<button class="x" data-cpdf="' + t.id + '">Cancelar</button>' : '') + '</div>';
     }).join('') + '</div>';
 }
+/* ---------- Flex ---------- */
+const ZONA = { caba: ['CABA', '#dcfce7', '#166534'], c1: ['1er cordón', '#ffedd5', '#9a3412'], c2: ['2do cordón', '#e0f2fe', '#075985'], c3: ['3er cordón', '#ecfccb', '#3f6212'], '': ['Sin zona', '#f1f5f9', '#64748b'] };
+const plata = (n) => '$' + Number(n || 0).toLocaleString('es-AR');
+const zonaChip = (z) => { const v = ZONA[z || ''] || ZONA['']; return '<span class="zn" style="background:' + v[1] + ';color:' + v[2] + '">' + v[0] + '</span>'; };
+function flexHtml() {
+  const F = D.flex || [];
+  const q = busca.replace(/\D/g, ''), qn = /[a-záéíóúñ]/i.test(busca) ? busca.trim().toLowerCase() : '';
+  const filt = (arr) => qn ? arr.filter(x => (x.dest + ' ' + x.loc + ' ' + x.partido + ' ' + x.barrio).toLowerCase().includes(qn)) : q ? arr.filter(x => x.id.includes(q)) : arr;
+  const dep = F.filter(x => x.estado !== 'ok'), ok = F.filter(x => x.estado === 'ok');
+  const card = (k, n, txt, col) => '<div class="card' + (filtro === k ? ' sel' : '') + '" data-f="' + k + '"><b style="color:' + col + '">' + n + '</b><span>' + txt + '</span></div>';
+  const porZona = {}; ok.forEach(x => { porZona[x.zona] = (porZona[x.zona] || 0) + 1; });
+  const total = ok.reduce((a, x) => a + (x.precio || 0), 0);
+  const fila = (x, est) => '<div class="it"><div class="ic" style="background:' + EST[est].bg + ';color:' + EST[est].fg + '">' + EST[est].ic + '</div>' +
+    '<div class="n"><div class="l1"><a class="ven" href="https://vendedores.mercadolibre.com.ar/ventas/omni/listado?filters=&sort=DATE_CLOSED_DESC&subFilters=&search=' + x.id + '" target="_blank" rel="noopener">' + numLindo(x.id) + '</a>' +
+    (x.dest ? '<span class="nom">' + esc(x.dest) + '</span>' : '') + '</div><small>' + zonaChip(x.zona) + (x.precio ? plata(x.precio) + ' · ' : '') + esc([...new Set([x.barrio || x.partido, x.loc].filter(Boolean).map(t => t.trim()))].filter((t, i, A) => A.findIndex(u => u.toLowerCase() === t.toLowerCase()) === i).join(', ')) +
+    ' · ' + (est === 'ok' ? 'Llegó ' + diaTxt(x.tc) : est === 'falta' ? 'No llegó (' + diaTxt(x.tc) + ')' : 'Subido ' + diaTxt(x.t)) + '</small></div></div>';
+  const bloque = (k, titulo, arr, estDe) => {
+    if ((filtro !== 'todos' && filtro !== k) || (!arr.length && filtro !== k)) return '';
+    return '<div class="sec"><span>' + titulo + '</span><span>' + arr.length + '</span></div><div class="lista">' +
+      (arr.length ? arr.map(x => fila(x, estDe(x))).join('') : '<div class="vacio">Nada acá.</div>') + '</div>';
+  };
+  return '<div class="cards">' + card('pendiente', dep.length, 'En tu depósito', '#e65100') + card('ok', ok.length, 'En el centro ✓', '#2e7d32') + '</div>' +
+    (ok.length ? '<div class="zonas">' + ['caba', 'c1', 'c2', 'c3', ''].filter(z => porZona[z]).map(z => '<span>' + zonaChip(z) + porZona[z] + '</span>').join('') + '<span>Total ' + plata(total) + '</span></div>' : '') +
+    '<input class="buscar" id="bus" placeholder="🔎 Buscar número, nombre o localidad" value="' + esc(busca) + '">' +
+    bloque('pendiente', '📦 En tu depósito', filt(dep).sort((a, b) => a.t - b.t), x => x.estado === 'falta' ? 'falta' : 'pendiente') +
+    bloque('ok', '✓ En el centro de envío', filt(ok).sort((a, b) => b.tc - a.tc), () => 'ok') +
+    (F.length ? '' : '<div class="vacio" style="margin-top:20px">Todavía no subiste etiquetas Flex.<br>Tocá <b>🛵 Subir PDF Flex</b> abajo.</div>') +
+    '<div class="leyenda"><b>🛵 Flex:</b> subís el PDF de etiquetas Flex y quedan anotadas con su zona y precio (CABA ' + plata((D.flexPrecios || {}).caba) + ' · 1er cordón ' + plata((D.flexPrecios || {}).c1) +
+    ' · 2do ' + plata((D.flexPrecios || {}).c2) + ' · 3er ' + plata((D.flexPrecios || {}).c3) + '). Cuando las traés, las controlamos y pasan a <b>✓ En el centro</b>.</div>';
+}
 function pintar() {
   if (!D) return;
   const P = D.paquetes || [], C = D.enCamino || [], perm = D.permisos || {};
@@ -149,7 +185,8 @@ function pintar() {
   $('#app').innerHTML =
     '<header><div class="fila"><h1>📦 ' + esc((D.provs || []).join(' · ') || D.usuario) + '</h1><button class="ib" id="bref">↻</button><button class="ib" id="bsal">Salir</button></div>' +
     '<small>Actualizado ' + (D.ahora ? hora(D.ahora) + ':' + String(new Date(D.ahora).getSeconds()).padStart(2, '0') : '') + (D.stockT ? ' · lista del centro ' + haceTxt(D.stockT) : '') + '</small></header>' +
-    '<main><div class="cards">' + card('pendiente', cuenta.pendiente, 'En tu depósito', '#e65100') +
+    '<main>' + (perm.flex ? '<div class="tabs"><button data-v="colecta"' + (vista !== 'flex' ? ' class="on"' : '') + '>📦 Colecta</button><button data-v="flex"' + (vista === 'flex' ? ' class="on"' : '') + '>🛵 Flex</button></div>' : '') +
+    (perm.flex && vista === 'flex' ? flexHtml() + '</main>' : '<div class="cards">' + card('pendiente', cuenta.pendiente, 'En tu depósito', '#e65100') +
       card('ok', cuenta.ok, 'En el centro ✓', '#2e7d32') + '</div>' +
     '<input class="buscar" id="bus" placeholder="🔎 Buscar número o nombre" value="' + esc(busca) + '">' +
     pdfsHtml() +
@@ -157,10 +194,10 @@ function pintar() {
     bloque('ok', '✓ En el centro de envío', filt(P.filter(x => x.estado === 'ok')).sort((a, b) => b.tc - a.tc), x => 'Llegó ' + diaTxt(x.tc)) +
     (P.length || sinCtl.length ? '' : '<div class="vacio" style="margin-top:20px">No tenés paquetes en el centro ahora.</div>') +
     '<div class="leyenda"><b>📦 En tu depósito:</b> ya figura <b>en camino</b> en Mercado Libre (sin demora para vos), todavía no llegó al centro.<br><b>✓ En el centro:</b> lo escaneamos al llegar, está físicamente acá. Lo que traés directo al local (sin PDF) aparece acá directamente.' +
-      (perm.pdf ? '<br><b>📄 Subir PDF (Colecta):</b> la PC del centro escanea tus etiquetas en Mercado Libre (solo las de tus Seller ID habilitados).<br><b>🛵 Flex:</b> en desarrollo.' : '') + '</div></main>' +
-    (perm.pdf ? '<div class="barra">' +
-      '<button class="bt ve" id="bpdf">📄 Subir PDF<small>Colecta · Despacho</small></button>' +
-      '<button class="bt off" id="bflex">🛵 Subir PDF<small>Flex · en desarrollo</small></button></div>' : '');
+      (perm.pdf ? '<br><b>📄 Subir PDF (Colecta):</b> la PC del centro escanea tus etiquetas en Mercado Libre (solo las de tus Seller ID habilitados).' : '') + '</div></main>') +
+    (perm.pdf || perm.flex ? '<div class="barra">' +
+      (perm.pdf ? '<button class="bt ve" id="bpdf">📄 Subir PDF<small>Colecta · Despacho</small></button>' : '') +
+      (perm.flex ? '<button class="bt" id="bflex" style="background:#e65100">🛵 Subir PDF<small>Flex</small></button>' : '<button class="bt off" id="bflex">🛵 Subir PDF<small>Flex · sin habilitar</small></button>') + '</div>' : '');
   $('#bref').onclick = () => cargar(true);
   $('#bsal').onclick = salir;
   const b = $('#bus'); b.oninput = () => { busca = b.value; const pos = b.selectionStart; pintar(); const nb = $('#bus'); nb.focus(); try { nb.setSelectionRange(pos, pos); } catch (_) {} };
@@ -168,7 +205,8 @@ function pintar() {
   document.querySelectorAll('[data-q]').forEach(el => el.onclick = () => quitar(el.dataset.q));
   if ($('#bscan')) $('#bscan').onclick = abrirEscaner;
   if ($('#bpdf')) $('#bpdf').onclick = elegirPdf;
-  if ($('#bflex')) $('#bflex').onclick = () => toast('🛵 Flex: en desarrollo, muy pronto disponible');
+  if ($('#bflex')) $('#bflex').onclick = perm.flex ? elegirFlex : () => toast('🛵 Flex: pedile al centro que te lo habilite');
+  document.querySelectorAll('[data-v]').forEach(el => el.onclick = () => { vista = el.dataset.v; localStorage.setItem('pv-vista', vista); filtro = 'todos'; busca = ''; pintar(); });
   document.querySelectorAll('[data-cpdf]').forEach(el => el.onclick = async () => {
     if (!confirm('¿Cancelar este PDF? La PC no lo va a escanear.')) return;
     try { await api('cancelar', { id: +el.dataset.cpdf }); cargar(true); } catch (_) { toast('No se pudo'); }
@@ -325,6 +363,75 @@ async function leerPdfs(files) {
     toast((r.prueba ? '🧪 Prueba mandada: ' : '📲 Mandados a la PC: ') + r.mandados);
     cargar();
   } catch (e) { alert('No se pudo mandar (' + (e.codigo || e.message) + ').'); }
+}
+
+/* ---------- PDF de etiquetas FLEX: solo se guarda la base (no va a la PC) ---------- */
+function elegirFlex() {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/pdf'; inp.multiple = true;
+  inp.onchange = () => inp.files.length && leerFlex([...inp.files]);
+  inp.click();
+}
+async function lineasPdf(file) {
+  const doc = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  const pags = [];
+  for (let p = 1; p <= doc.numPages; p++) {
+    const items = (await (await doc.getPage(p)).getTextContent()).items;
+    const ls = []; let cur = '';
+    for (const it of items) { cur += it.str || ''; if (it.hasEOL || it.str === '') { if (cur.trim()) ls.push(cur.trim()); cur = ''; } }
+    if (cur.trim()) ls.push(cur.trim());
+    pags.push(ls);
+  }
+  return pags;
+}
+// una etiqueta Flex por página: Envio / remitente #seller / CP:xxxx + localidad + partido + tipo / Direccion / Barrio / Destinatario
+function flexDePagina(ls) {
+  const txt = ls.join('\n');
+  if (!/\bFLEX\b/.test(txt)) return null;
+  const g = (re) => ((txt.match(re) || [])[1] || '').trim();
+  const id = (g(/Envio:\s*([\d ]{11,13})/i) || '').replace(/\s/g, '');
+  if (!/^4\d{10}$/.test(id)) return null;
+  const k = ls.findIndex(l => /^CP:\s*\d{4}/.test(l));
+  const dest = ls.findIndex(l => /^Destinatario:/i.test(l));
+  let nombre = dest >= 0 ? ls[dest].replace(/^Destinatario:\s*/i, '') : '';
+  if (dest >= 0 && !/\)\s*$/.test(nombre) && /^\(.*\)$/.test(ls[dest + 1] || '')) nombre += ' ' + ls[dest + 1];
+  return {
+    id, seller: g(/#\s*(\d{6,})\s*$/m), cp: k >= 0 ? ls[k].replace(/\D/g, '') : '',
+    loc: k >= 0 ? ls[k + 1] || '' : '', partido: k >= 0 ? ls[k + 2] || '' : '', tipo: k >= 0 ? ls[k + 3] || '' : '',
+    dir: g(/^Direcci[oó]n:[ \t]*([^\n]*)$/im), barrio: g(/^Barrio:[ \t]*([^\n]*)$/im).replace(/^Referencia:.*/i, ''),
+    dest: nombre.replace(/\([^()]*\)/g, '').trim(),
+  };
+}
+async function leerFlex(files) {
+  toast('Leyendo PDF Flex…');
+  let items = [], sinFlex = 0;
+  const nombre = files.map(f => f.name).join(', ');
+  try {
+    if (!window.pdfjsLib) {
+      await cargarScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+    for (const f of files) for (const ls of await lineasPdf(f)) { const x = flexDePagina(ls); if (x) items.push(x); else sinFlex++; }
+  } catch (e) { alert('No pude leer el PDF (' + (e.message || e) + ').'); return; }
+  const vistos = new Set(); items = items.filter(x => !vistos.has(x.id) && vistos.add(x.id));
+  if (!items.length) { alert('No encontré etiquetas Flex en el PDF.' + (sinFlex ? '\n(¿Es un PDF de Colecta? Usá 📄 Subir PDF.)' : '')); return; }
+  let v;
+  try { v = await api('flex', { items, nombre, soloVer: true }); }
+  catch (e) { alert(e.codigo === 'permiso' ? 'No tenés permiso para subir Flex.' : 'Sin conexión, probá de nuevo.'); return; }
+  const cuenta = {}; v.nuevos.forEach(x => { cuenta[x.zona] = (cuenta[x.zona] || 0) + 1; });
+  const total = v.nuevos.reduce((a, x) => a + (x.precio || 0), 0);
+  const msg = 'El PDF trae ' + items.length + ' etiqueta' + (items.length === 1 ? '' : 's') + ' Flex:\n' +
+    (v.nuevos.length ? '• ' + v.nuevos.length + ' nuevas: ' + ['caba', 'c1', 'c2', 'c3', ''].filter(z => cuenta[z]).map(z => ZONA[z][0] + ' ' + cuenta[z]).join(' · ') + '\n   Total ' + plata(total) + (cuenta[''] ? ' (+ las sin zona, las define el centro)' : '') + '\n' : '') +
+    (v.ya.length ? '• ' + v.ya.length + ' ya estaban subidas\n' : '') +
+    (v.rechazados.length ? '• ' + v.rechazados.length + ' de un Seller ID NO habilitado (no se suben)\n' : '') +
+    (sinFlex ? '• ' + sinFlex + ' página' + (sinFlex === 1 ? '' : 's') + ' que no son Flex (no se suben)\n' : '');
+  if (!v.nuevos.length) { alert(msg + '\nNo hay nada nuevo para subir.'); return; }
+  if (!confirm(msg + '\n¿Subir ' + v.nuevos.length + '?')) return;
+  try {
+    const r = await api('flex', { items, nombre });
+    toast('🛵 Subidas: ' + r.nuevos.length);
+    vista = 'flex'; localStorage.setItem('pv-vista', vista); filtro = 'todos';
+    cargar();
+  } catch (e) { alert('No se pudo subir (' + (e.codigo || e.message) + ').'); }
 }
 
 /* ---------- inicio ---------- */
