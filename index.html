@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0d47a1">
 <title>Mis paquetes · Centro de envío</title>
 <link rel="manifest" href="manifest.json">
@@ -74,6 +74,17 @@
   .zonas span{background:#fff;border-radius:10px;padding:5px 9px;font:700 12px system-ui;box-shadow:0 1px 2px rgba(0,0,0,.08)}
   @media (max-width:420px){.card b{font-size:16px}.card span{font-size:11px}.n{font-size:15px}}
 </style>
+
+<style>
+  /* tipo app: sin zoom y sin que la pantalla se corra para los costados */
+  html, body { max-width:100%; overflow-x:hidden; overscroll-behavior:none; touch-action:pan-y; -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+  input, select, textarea { font-size:16px !important; }   /* iPhone hace zoom al escribir si la letra es más chica */
+</style>
+<script>
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
+  document.addEventListener('touchmove', e => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+  let _ultToque = 0; document.addEventListener('touchend', e => { const t = Date.now(); if (t - _ultToque < 300 && !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) e.preventDefault(); _ultToque = t; }, { passive: false });
+</script>
 </head>
 <body>
 <div id="app"></div>
