@@ -77,7 +77,8 @@
 
 <style>
   /* tipo app: sin zoom y sin que la pantalla se corra para los costados */
-  html, body { max-width:100%; overflow-x:hidden; overscroll-behavior:none; touch-action:pan-y; -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+  html { overscroll-behavior-x:none; }
+  html, body { max-width:100%; overflow-x:clip; touch-action:pan-y; -webkit-text-size-adjust:100%; text-size-adjust:100%; }
   input, select, textarea { font-size:16px !important; }   /* iPhone hace zoom al escribir si la letra es más chica */
 </style>
 <script>
