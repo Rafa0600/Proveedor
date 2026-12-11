@@ -1,7 +1,7 @@
 {
   "name": "Mis paquetes (proveedores)",
   "short_name": "Mis paquetes",
-  "description": "Tus paquetes en el centro de envío: cuáles llegaron, cuáles faltan y cuáles están en camino",
+  "description": "Tus paquetes en el Centro de Envío Más Que Blanco: cuáles llegaron, cuáles faltan y cuáles están en camino",
   "id": "/Proveedor/?app=mis-paquetes",
   "start_url": "./",
   "scope": "./",

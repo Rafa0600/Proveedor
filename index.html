@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0d47a1">
-<title>Mis paquetes · Centro de envío</title>
+<title>Mis paquetes · Centro de Envío Más Que Blanco</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <style>
@@ -117,7 +117,7 @@ async function api(ruta, body) {
 
 /* ---------- entrar ---------- */
 function pantallaLogin(msg) {
-  $('#app').innerHTML = '<div class="login"><h2>📦 Mis paquetes</h2><p>Centro de envío · entrá con el usuario y la clave que te pasaron.</p>' +
+  $('#app').innerHTML = '<div class="login"><h2>📦 Mis paquetes</h2><p>Centro de Envío Más Que Blanco · entrá con el usuario y la clave que te pasaron.</p>' +
     '<label>Usuario</label><input id="lu" autocomplete="username" autocapitalize="none" value="' + esc(SES?.u || '') + '">' +
     '<label>Clave</label><input id="lc" autocomplete="current-password" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX">' +
     '<button class="bt" id="lb">Entrar</button><div class="err" id="le">' + esc(msg || '') + '</div></div>';
