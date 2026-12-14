@@ -439,16 +439,64 @@ function flexDePagina(ls) {
     dest: nombre.replace(/\([^()]*\)/g, '').trim(),
   };
 }
+// PDF Flex con VARIAS etiquetas por hoja (A4 con 2, 3 o 4, o una sola): la hoja se separa en columnas
+// por dónde está el texto y cada columna en etiquetas (cada etiqueta termina en "Destinatario").
+// Si un número de envío aparece y su etiqueta no se pudo leer entera, entra igual (sin datos → zona a mano).
+async function etiquetasFlexPdf(doc) {
+  const items = [], incompletas = []; let sinFlex = 0;
+  for (let p = 1; p <= doc.numPages; p++) {
+    const its = (await (await doc.getPage(p)).getTextContent()).items.filter(it => typeof it.str === 'string');
+    if (!/\bFLEX\b/.test(its.map(i => i.str).join(' '))) { sinFlex++; continue; }
+    const tramos = its.filter(i => i.str.trim() && i.transform).map(i => [i.transform[4], i.transform[4] + (i.width || 0)]).sort((a, b) => a[0] - b[0]);
+    const cols = [];
+    for (const t of tramos) { const u = cols[cols.length - 1]; if (u && t[0] <= u[1] + 8) u[1] = Math.max(u[1], t[1]); else cols.push([t[0], t[1]]); }
+    const colDe = (it) => { const x = it.transform ? it.transform[4] : 0; const k = cols.findIndex(c => x >= c[0] - 1 && x <= c[1] + 1); return k < 0 ? 0 : k; };
+    const vistosPag = new Set(), textoPag = [];
+    for (let k = 0; k < Math.max(1, cols.length); k++) {
+      const ls = []; let cur = '', yAnt = null;
+      for (const it of its) {
+        if (cols.length > 1 && colDe(it) !== k) continue;
+        const y = it.transform ? it.transform[5] : yAnt;
+        if (cur && it.str.trim() && yAnt != null && y != null && Math.abs(y - yAnt) > 3) { if (cur.trim()) ls.push(cur.trim()); cur = ''; }   // bajó de renglón
+        if (it.str.trim()) yAnt = y;
+        cur += it.str; if (it.hasEOL || it.str === '') { if (cur.trim()) ls.push(cur.trim()); cur = ''; }
+      }
+      if (cur.trim()) ls.push(cur.trim());
+      // cortar en etiquetas: cada una cierra con "Destinatario: …" (+ el "(APODO)" del renglón siguiente)
+      const etis = []; let e = [];
+      for (let i = 0; i < ls.length; i++) {
+        e.push(ls[i]);
+        if (/^Destinatario:/i.test(ls[i])) {
+          if (!/\)\s*$/.test(ls[i]) && /^\(.*\)$/.test(ls[i + 1] || '')) e.push(ls[++i]);
+          etis.push(e); e = [];
+        }
+      }
+      if (e.length) etis.push(e);
+      for (const et of etis) { const x = flexDePagina(et); if (x && !vistosPag.has(x.id)) { vistosPag.add(x.id); items.push(x); } }
+      textoPag.push(ls.join('\n'));
+    }
+    // números de envío de la hoja que no salieron de ninguna etiqueta completa: entran igual
+    for (const m of textoPag.join('\n').matchAll(/Envio:\s*([\d ]{11,14})/gi)) {
+      const id = m[1].replace(/\s/g, '');
+      if (/^4\d{10}$/.test(id) && !vistosPag.has(id)) { vistosPag.add(id); incompletas.push(id);
+        items.push({ id, seller: '', cp: '', loc: '', partido: '', tipo: '', dir: '', barrio: '', dest: '' }); }
+    }
+  }
+  return { items, sinFlex, incompletas, paginas: doc.numPages };
+}
 async function leerFlex(files) {
   toast('Leyendo PDF Flex…');
-  let items = [], sinFlex = 0;
+  let items = [], sinFlex = 0, hojas = 0; const incompletas = [];
   const nombre = files.map(f => f.name).join(', ');
   try {
     if (!window.pdfjsLib) {
       await cargarScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
       pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     }
-    for (const f of files) for (const ls of await lineasPdf(f)) { const x = flexDePagina(ls); if (x) items.push(x); else sinFlex++; }
+    for (const f of files) {
+      const r = await etiquetasFlexPdf(await pdfjsLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise);
+      items.push(...r.items); sinFlex += r.sinFlex; hojas += r.paginas; incompletas.push(...r.incompletas);
+    }
   } catch (e) { alert('No pude leer el PDF (' + (e.message || e) + ').'); return; }
   const vistos = new Set(); items = items.filter(x => !vistos.has(x.id) && vistos.add(x.id));
   if (!items.length) { alert('No encontré etiquetas Flex en el PDF.' + (sinFlex ? '\n(¿Es un PDF de Colecta? Usá 📄 Subir PDF.)' : '')); return; }
@@ -457,7 +505,8 @@ async function leerFlex(files) {
   catch (e) { alert(e.codigo === 'permiso' ? 'No tenés permiso para subir Flex.' : 'Sin conexión, probá de nuevo.'); return; }
   const cuenta = {}; v.nuevos.forEach(x => { cuenta[x.zona] = (cuenta[x.zona] || 0) + 1; });
   const total = v.nuevos.reduce((a, x) => a + (x.precio || 0), 0);
-  const msg = 'El PDF trae ' + items.length + ' etiqueta' + (items.length === 1 ? '' : 's') + ' Flex:\n' +
+  const msg = 'El PDF trae ' + items.length + ' etiqueta' + (items.length === 1 ? '' : 's') + ' Flex (en ' + hojas + ' hoja' + (hojas === 1 ? '' : 's') + '):\n' +
+    (incompletas.length ? '• ' + incompletas.length + ' no se pudieron leer enteras (entran igual, sin zona: la pone el centro)\n' : '') +
     (v.nuevos.length ? '• ' + v.nuevos.length + ' nuevas: ' + ['caba', 'c1', 'c2', 'c3', ''].filter(z => cuenta[z]).map(z => ZONA[z][0] + ' ' + cuenta[z]).join(' · ') + '\n   Total ' + plata(total) + (cuenta[''] ? ' (+ las sin zona, las define el centro)' : '') + '\n' : '') +
     (v.ya.length ? '• ' + v.ya.length + ' ya estaban subidas\n' : '') +
     (v.rechazados.length ? '• ' + v.rechazados.length + ' de un Seller ID NO habilitado (no se suben)\n' : '') +
