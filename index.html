@@ -7,6 +7,10 @@
 <title>Mis paquetes · Centro de Envío Más Que Blanco</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Más Que Blanco">
 <style>
   :root{--az:#0d47a1;--az2:#1976d2;--ve:#2e7d32;--ro:#c62828;--na:#e65100;--gr:#64748b;--bg:#f1f5f9}
   *{box-sizing:border-box}
@@ -72,6 +76,18 @@
   .zn{display:inline-block;border-radius:6px;padding:1px 6px;font:800 11px system-ui;margin-right:4px}
   .zonas{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
   .zonas span{background:#fff;border-radius:10px;padding:5px 9px;font:700 12px system-ui;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+  /* arrastrar y soltar PDF + progreso + instalar */
+  .soltar{display:none;margin:10px 0;border:3px dashed #93c5fd;border-radius:14px;padding:18px 12px;text-align:center;color:#1e40af;background:#eff6ff;font:700 15px system-ui;cursor:pointer}
+  .soltar small{display:block;font:500 12px system-ui;color:var(--gr);margin-top:4px}
+  @media (pointer:fine){.soltar{display:block}}
+  .soltar.encima,body.arrastrando .soltar{background:#dbeafe;border-color:var(--az2);display:block}
+  #tapa{position:fixed;inset:0;z-index:40;background:rgba(13,71,161,.82);color:#fff;display:none;align-items:center;justify-content:center;text-align:center;font:800 24px system-ui;padding:20px}
+  body.arrastrando #tapa{display:flex}
+  #prog{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:21;background:#0f172a;color:#fff;border-radius:12px;padding:10px 14px;width:min(92vw,420px);font:700 14px system-ui;box-shadow:0 6px 20px rgba(0,0,0,.25);display:none}
+  #prog .bar{height:6px;background:#334155;border-radius:4px;margin-top:8px;overflow:hidden}#prog .bar i{display:block;height:100%;width:0;background:#60a5fa;transition:width .2s}
+  .inst{background:#fff;border-radius:14px;padding:12px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.08);display:flex;align-items:center;gap:10px}
+  .inst b{flex:1;font-size:14px}.inst button{border:0;border-radius:10px;padding:9px 12px;font:800 14px system-ui;background:var(--az2);color:#fff;cursor:pointer}
+  .inst .no{background:#e2e8f0;color:#475569;padding:9px 10px}
   @media (max-width:420px){.card b{font-size:16px}.card span{font-size:11px}.n{font-size:15px}}
 </style>
 
@@ -90,6 +106,8 @@
 <body>
 <div id="app"></div>
 <div class="toast" id="toast"></div>
+<div id="tapa">📂 Soltá los PDF acá</div>
+<div id="prog"><div id="progT"></div><div class="bar"><i id="progB"></i></div></div>
 <script>
 const API = 'https://mikra-historial.rafaelassir.workers.dev/api/proveedor/';
 const $ = (s, r = document) => r.querySelector(s);
@@ -118,7 +136,7 @@ async function api(ruta, body) {
 /* ---------- entrar ---------- */
 function pantallaLogin(msg) {
   $('#app').innerHTML = '<div class="login"><h2>📦 Mis paquetes</h2><p>Centro de Envío Más Que Blanco · entrá con el usuario y la clave que te pasaron.</p>' +
-    '<label>Usuario</label><input id="lu" autocomplete="username" autocapitalize="none" value="' + esc(SES?.u || '') + '">' +
+    '<label>Usuario</label><input id="lu" autocomplete="username" autocapitalize="none" value="' + esc(SES?.u || pantallaLogin.u || '') + '">' +
     '<label>Clave</label><input id="lc" autocomplete="current-password" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX">' +
     '<button class="bt" id="lb">Entrar</button><div class="err" id="le">' + esc(msg || '') + '</div></div>';
   const ir = async () => {
@@ -222,8 +240,8 @@ function pintar() {
   $('#app').innerHTML =
     '<header><div class="fila"><h1>📦 ' + esc((D.provs || []).join(' · ') || D.usuario) + '</h1><button class="ib" id="bref">↻</button><button class="ib" id="bsal">Salir</button></div>' +
     '<small>Actualizado ' + (D.ahora ? hora(D.ahora) + ':' + String(new Date(D.ahora).getSeconds()).padStart(2, '0') : '') + (D.stockT ? ' · lista del centro ' + haceTxt(D.stockT) : '') + '</small></header>' +
-    '<main>' + (perm.flex ? '<div class="tabs"><button data-v="colecta"' + (vista !== 'flex' ? ' class="on"' : '') + '>📦 Colecta</button><button data-v="flex"' + (vista === 'flex' ? ' class="on"' : '') + '>🛵 Flex</button></div>' : '') +
-    (perm.flex && vista === 'flex' ? flexHtml() + '</main>' : '<div class="cards">' + card('pendiente', cuenta.pendiente, 'En tu depósito', '#e65100') +
+    '<main>' + instalarHtml() + (perm.flex ? '<div class="tabs"><button data-v="colecta"' + (vista !== 'flex' ? ' class="on"' : '') + '>📦 Colecta</button><button data-v="flex"' + (vista === 'flex' ? ' class="on"' : '') + '>🛵 Flex</button></div>' : '') +
+    (perm.flex && vista === 'flex' ? soltarHtml(perm) + flexHtml() + '</main>' : soltarHtml(perm) + '<div class="cards">' + card('pendiente', cuenta.pendiente, 'En tu depósito', '#e65100') +
       card('ok', cuenta.ok, 'En el centro ✓', '#2e7d32') + '</div>' +
     '<input class="buscar" id="bus" placeholder="🔎 Buscar número o nombre" value="' + esc(busca) + '">' +
     pdfsHtml() +
@@ -244,6 +262,9 @@ function pintar() {
   if ($('#bpdf')) $('#bpdf').onclick = elegirPdf;
   if ($('#bflex')) $('#bflex').onclick = perm.flex ? elegirFlex : () => toast('🛵 Flex: pedile al centro que te lo habilite');
   if ($('#bcc')) $('#bcc').onclick = verCuentaCte;
+  if ($('#soltar')) $('#soltar').onclick = () => elegirCualquiera();
+  if ($('#binst')) $('#binst').onclick = instalar;
+  if ($('#binstNo')) $('#binstNo').onclick = () => { localStorage.setItem('pv-inst-no', '1'); pintar(); };
   document.querySelectorAll('[data-v]').forEach(el => el.onclick = () => { vista = el.dataset.v; localStorage.setItem('pv-vista', vista); filtro = 'todos'; busca = ''; pintar(); });
   document.querySelectorAll('[data-cpdf]').forEach(el => el.onclick = async () => {
     if (!confirm('¿Cancelar este PDF? La PC no lo va a escanear.')) return;
@@ -255,7 +276,7 @@ async function cargar(aviso) {
   if (aviso) { const b = $('#bref'); if (b) { b.classList.add('girando'); b.disabled = true; } }
   try { D = await api('datos'); guardarD(); if (!document.querySelector('.modal')) pintar(); if (aviso) toast('✓ Actualizado ' + hora(Date.now())); }
   catch (e) {
-    if (e.codigo === 'clave' || e.codigo === 'desactivado') { localStorage.removeItem('pv-ses'); localStorage.removeItem('pv-datos'); pantallaLogin(e.codigo === 'desactivado' ? 'Tu acceso está desactivado. Consultá con el centro.' : 'La clave cambió: pedí la nueva.'); SES = null; D = null; }
+    if (e.codigo === 'clave' || e.codigo === 'desactivado') { localStorage.removeItem('pv-ses'); localStorage.removeItem('pv-datos'); pantallaLogin(e.codigo === 'desactivado' ? 'Tu acceso está desactivado. Consultá con el centro.' : cargar.deLink ? 'Usuario o clave incorrectos: revisá el link que te pasaron.' : 'La clave cambió: pedí la nueva.'); SES = null; D = null; }
     else if (aviso) toast('Sin conexión');
   }
   const b = $('#bref'); if (b) { b.classList.remove('girando'); b.disabled = false; }
@@ -378,13 +399,14 @@ async function leerPdfs(files) {
       await cargarScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
       pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     }
-    for (const f of files) pares = pares.concat(await idsDelPdf(f));
-  } catch (e) { alert('No pude leer el PDF (' + (e.message || e) + ').'); return; }
+    for (let i = 0; i < files.length; i++) { prog('📄 Leyendo ' + (files.length > 1 ? (i + 1) + ' de ' + files.length + ': ' : '') + files[i].name, 10 + 40 * i / files.length); pares = pares.concat(await idsDelPdf(files[i])); }
+    prog('🔎 Revisando ' + pares.length + ' etiquetas…', 55);
+  } catch (e) { progFin(); alert('No pude leer el PDF (' + (e.message || e) + ').'); return; }
   const vistos = new Set(); pares = pares.filter(x => /^4\d{10}$/.test(x.id) && !vistos.has(x.id) && vistos.add(x.id));
-  if (!pares.length) { alert('No encontré números de envío en el PDF.'); return; }
+  if (!pares.length) { progFin(); alert('No encontré números de envío en el PDF.'); return; }
   let v;
   try { v = await api('mandar', { pares, nombre, soloVer: true }); }
-  catch (e) { alert(e.codigo === 'permiso' ? 'No tenés permiso para subir PDF.' : 'Sin conexión, probá de nuevo.'); return; }
+  catch (e) { progFin(); alert(e.codigo === 'permiso' ? 'No tenés permiso para subir PDF.' : 'Sin conexión, probá de nuevo.'); return; }
   const porRem = {}; v.rechazados.forEach(x => { const k = x.rem ? '#' + x.rem : 'sin Seller ID'; porRem[k] = (porRem[k] || 0) + 1; });
   const linea = (n, txt) => n ? '• ' + n + ' ' + txt + '\n' : '';
   let msg = (v.prueba ? '🧪 MODO PRUEBA: la PC los recorre pero NO escanea nada.\n\n' : '') +
@@ -393,14 +415,17 @@ async function leerPdfs(files) {
     linea(v.ya.length, 'ya escaneadas en el centro (no se mandan de nuevo)') +
     linea(v.yaEnCola.length, 'ya mandadas, la PC las está escaneando') +
     (v.rechazados.length ? '• ' + v.rechazados.length + ' de un Seller ID NO habilitado (no se mandan): ' + Object.entries(porRem).map(([k, n]) => k + ' (' + n + ')').join(', ') + '\n' : '');
-  if (!v.mandar) { alert(msg + '\nNo hay nada para mandar.'); return; }
+  if (!v.mandar) { progFin(); alert(msg + '\nNo hay nada para mandar.'); return; }
   if (!D.pcEnLinea) msg += '\n⚠ La PC del centro no está conectada ahora: se escanea cuando se conecte.\n';
+  progFin();
   if (!confirm(msg + '\n' + (v.prueba ? '¿Mandar la PRUEBA (' + v.mandar + ') a la PC?' : '¿Mandar ' + v.mandar + ' a escanear? La PC los recibe en Mercado Libre y no se puede deshacer.'))) return;
   try {
+    prog('📲 Mandando a la PC…', 70);
     const r = await api('mandar', { pares, nombre });
-    toast((r.prueba ? '🧪 Prueba mandada: ' : '📲 Mandados a la PC: ') + r.mandados);
+    if (!r.prueba) await guardarPdfs(files, 'colecta', r.mandados);
+    prog('✓ ' + (r.prueba ? 'Prueba mandada: ' : 'Mandados a la PC: ') + r.mandados, 100, true);
     cargar();
-  } catch (e) { alert('No se pudo mandar (' + (e.codigo || e.message) + ').'); }
+  } catch (e) { progFin(); alert('No se pudo mandar (' + (e.codigo || e.message) + ').'); }
 }
 
 /* ---------- PDF de etiquetas FLEX: solo se guarda la base (no va a la PC) ---------- */
@@ -493,16 +518,18 @@ async function leerFlex(files) {
       await cargarScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
       pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     }
-    for (const f of files) {
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i]; prog('📄 Leyendo ' + (files.length > 1 ? (i + 1) + ' de ' + files.length + ': ' : '') + f.name, 10 + 40 * i / files.length);
       const r = await etiquetasFlexPdf(await pdfjsLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise);
       items.push(...r.items); sinFlex += r.sinFlex; hojas += r.paginas; incompletas.push(...r.incompletas);
     }
-  } catch (e) { alert('No pude leer el PDF (' + (e.message || e) + ').'); return; }
+    prog('🔎 Revisando ' + items.length + ' etiquetas…', 55);
+  } catch (e) { progFin(); alert('No pude leer el PDF (' + (e.message || e) + ').'); return; }
   const vistos = new Set(); items = items.filter(x => !vistos.has(x.id) && vistos.add(x.id));
-  if (!items.length) { alert('No encontré etiquetas Flex en el PDF.' + (sinFlex ? '\n(¿Es un PDF de Colecta? Usá 📄 Subir PDF.)' : '')); return; }
+  if (!items.length) { progFin(); alert('No encontré etiquetas Flex en el PDF.' + (sinFlex ? '\n(¿Es un PDF de Colecta? Usá 📄 Subir PDF.)' : '')); return; }
   let v;
   try { v = await api('flex', { items, nombre, soloVer: true }); }
-  catch (e) { alert(e.codigo === 'permiso' ? 'No tenés permiso para subir Flex.' : 'Sin conexión, probá de nuevo.'); return; }
+  catch (e) { progFin(); alert(e.codigo === 'permiso' ? 'No tenés permiso para subir Flex.' : 'Sin conexión, probá de nuevo.'); return; }
   const cuenta = {}; v.nuevos.forEach(x => { cuenta[x.zona] = (cuenta[x.zona] || 0) + 1; });
   const total = v.nuevos.reduce((a, x) => a + (x.precio || 0), 0);
   const msg = 'El PDF trae ' + items.length + ' etiqueta' + (items.length === 1 ? '' : 's') + ' Flex (en ' + hojas + ' hoja' + (hojas === 1 ? '' : 's') + '):\n' +
@@ -511,17 +538,123 @@ async function leerFlex(files) {
     (v.ya.length ? '• ' + v.ya.length + ' ya estaban subidas\n' : '') +
     (v.rechazados.length ? '• ' + v.rechazados.length + ' de un Seller ID NO habilitado (no se suben)\n' : '') +
     (sinFlex ? '• ' + sinFlex + ' página' + (sinFlex === 1 ? '' : 's') + ' que no son Flex (no se suben)\n' : '');
-  if (!v.nuevos.length) { alert(msg + '\nNo hay nada nuevo para subir.'); return; }
+  if (!v.nuevos.length) { progFin(); alert(msg + '\nNo hay nada nuevo para subir.'); return; }
+  progFin();
   if (!confirm(msg + '\n¿Subir ' + v.nuevos.length + '?')) return;
   try {
+    prog('🛵 Subiendo ' + v.nuevos.length + ' etiquetas…', 70);
     const r = await api('flex', { items, nombre });
-    toast('🛵 Subidas: ' + r.nuevos.length);
+    await guardarPdfs(files, 'flex', r.nuevos.length);
+    prog('✓ Subidas: ' + r.nuevos.length + ' etiquetas Flex', 100, true);
     vista = 'flex'; localStorage.setItem('pv-vista', vista); filtro = 'todos';
     cargar();
-  } catch (e) { alert('No se pudo subir (' + (e.codigo || e.message) + ').'); }
+  } catch (e) { progFin(); alert('No se pudo subir (' + (e.codigo || e.message) + ').'); }
+}
+
+
+/* ---------- progreso (leer → revisar → subir → guardar copia) ---------- */
+function prog(txt, pct, fin) {
+  const p = $('#prog'); p.style.display = 'block'; $('#progT').textContent = txt; $('#progB').style.width = Math.max(3, Math.min(100, pct || 0)) + '%';
+  clearTimeout(prog.t); if (fin) prog.t = setTimeout(progFin, 3500);
+}
+function progFin() { clearTimeout(prog.t); $('#prog').style.display = 'none'; }
+// 📁 copia del PDF para el centro (queda 7 días y se borra sola)
+async function guardarPdfs(files, tipo, n) {
+  for (let i = 0; i < files.length; i++) {
+    prog('📁 Guardando copia del PDF' + (files.length > 1 ? ' ' + (i + 1) + ' de ' + files.length : '') + '…', 80 + 18 * i / files.length);
+    try {
+      await fetch(API + 'archivo?tipo=' + tipo + '&nombre=' + encodeURIComponent(files[i].name) + '&n=' + (files.length === 1 ? n || 0 : 0),
+        { method: 'POST', headers: { 'X-Usuario': SES.u, 'X-Clave': SES.c, 'Content-Type': 'application/pdf' }, body: files[i] });
+    } catch (_) {}
+  }
+}
+
+/* ---------- arrastrar y soltar PDF (además del botón Subir PDF) ---------- */
+function soltarHtml(perm) {
+  if (!perm.pdf && !perm.flex) return '';
+  return '<div class="soltar" id="soltar">📂 Arrastrá tus archivos PDF aquí<small>' +
+    (perm.pdf && perm.flex ? 'Colecta o Flex: se reconoce solo' : perm.flex ? 'Etiquetas Flex' : 'Etiquetas de Colecta') + ' · o tocá para elegirlos</small></div>';
+}
+function elegirCualquiera() {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/pdf'; inp.multiple = true;
+  inp.onchange = () => inp.files.length && procesarSueltos([...inp.files]);
+  inp.click();
+}
+async function procesarSueltos(files) {
+  const perm = (D && D.permisos) || {};
+  const pdfs = files.filter(f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf'), otros = files.length - pdfs.length;
+  if (!pdfs.length) { alert('Solo se pueden subir archivos PDF.'); return; }
+  if (otros) toast(otros + ' archivo' + (otros === 1 ? '' : 's') + ' que no son PDF: se ignoran');
+  if (!perm.pdf && !perm.flex) { alert('No tenés habilitado subir PDF. Pedíselo al centro.'); return; }
+  prog('📄 Abriendo ' + pdfs.length + ' PDF…', 5);
+  // ¿Flex o Colecta? se mira la primera hoja de cada PDF
+  const flex = [], col = [];
+  try {
+    if (!window.pdfjsLib) {
+      await cargarScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+    for (const f of pdfs) {
+      const doc = await pdfjsLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
+      const txt = (await (await doc.getPage(1)).getTextContent()).items.map(i => i.str).join(' ');
+      (/\bFLEX\b/.test(txt) ? flex : col).push(f);
+    }
+  } catch (e) { progFin(); alert('No pude leer el PDF (' + (e.message || e) + ').'); return; }
+  progFin();
+  if (flex.length && !perm.flex) { alert(flex.length + ' PDF de Flex: no tenés Flex habilitado (pedíselo al centro).'); }
+  if (col.length && !perm.pdf) { alert(col.length + ' PDF de Colecta: no tenés habilitado subir PDF de Colecta.'); }
+  if (flex.length && perm.flex) await leerFlex(flex);
+  if (col.length && perm.pdf) await leerPdfs(col);
+}
+(() => {
+  let n = 0;
+  const hayArchivos = (e) => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
+  const puede = () => SES && D && D.permisos && (D.permisos.pdf || D.permisos.flex);
+  window.addEventListener('dragenter', (e) => { if (!hayArchivos(e) || !puede()) return; e.preventDefault(); n++; document.body.classList.add('arrastrando'); });
+  window.addEventListener('dragover', (e) => { if (hayArchivos(e)) e.preventDefault(); });
+  window.addEventListener('dragleave', () => { if (--n <= 0) { n = 0; document.body.classList.remove('arrastrando'); } });
+  window.addEventListener('drop', (e) => {
+    if (!hayArchivos(e)) return; e.preventDefault(); n = 0; document.body.classList.remove('arrastrando');
+    if (!puede()) return;
+    const files = [...e.dataTransfer.files]; if (files.length) procesarSueltos(files);
+  });
+})();
+
+/* ---------- 📲 instalar la app (ícono en el celu o en la compu) ---------- */
+let pedidoInst = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); pedidoInst = e; if (D) pintar(); });
+window.addEventListener('appinstalled', () => { pedidoInst = null; localStorage.setItem('pv-inst-no', '1'); if (D) pintar(); });
+const yaInstalada = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const esIphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function instalarHtml() {
+  if (yaInstalada() || localStorage.getItem('pv-inst-no')) return '';
+  return '<div class="inst"><span style="font-size:26px">📲</span><b>Instalá la app<br><small style="font-weight:500;color:var(--gr)">Te queda el ícono en ' + (matchMedia('(pointer:coarse)').matches ? 'la pantalla del celu' : 'el escritorio') + '</small></b>' +
+    '<button id="binst">Instalar</button><button class="no" id="binstNo">✕</button></div>';
+}
+async function instalar() {
+  if (pedidoInst) { pedidoInst.prompt(); const r = await pedidoInst.userChoice.catch(() => null); pedidoInst = null; if (r && r.outcome === 'accepted') localStorage.setItem('pv-inst-no', '1'); pintar(); return; }
+  const m = document.createElement('div'); m.className = 'modal';
+  const ios = esIphone(), android = /Android/i.test(navigator.userAgent);
+  m.innerHTML = '<div class="hoja"><h3>📲 Instalar la app</h3><div style="font-size:16px;line-height:1.7">' +
+    (ios ? (/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent) ? '⚠ En iPhone se instala desde <b>Safari</b>: abrí este link en Safari.<br>' : '') +
+      '1. Tocá el botón <b>Compartir</b> <span style="font-size:20px">⬆️</span> (abajo en el medio)<br>2. Bajá y tocá <b>«Agregar a inicio»</b> ➕<br>3. Tocá <b>Agregar</b>.<br>Listo: te queda el ícono <b>Más Que Blanco</b> en la pantalla.'
+    : android ? '1. Tocá el menú <b>⋮</b> de Chrome (arriba a la derecha)<br>2. Tocá <b>«Instalar app»</b> o <b>«Agregar a la pantalla principal»</b><br>3. Confirmá.'
+    : '1. En Chrome o Edge, tocá el ícono <b>⊕ Instalar</b> a la derecha de la barra de direcciones<br>(o menú <b>⋮</b> → <b>Transmitir, guardar y compartir</b> → <b>Instalar</b>)<br>2. Confirmá: te queda en el escritorio y en el menú Inicio.') +
+    '<br><small style="color:var(--gr)">Si al abrirla te pide entrar, usá el mismo usuario y clave.</small></div>' +
+    '<button class="bt" style="width:100%;max-width:none;margin-top:14px" data-cerrar>Entendido</button></div>';
+  m.onclick = (e) => { if (e.target === m || e.target.closest('[data-cerrar]')) m.remove(); };
+  document.body.appendChild(m);
 }
 
 /* ---------- inicio ---------- */
+// link de invitación con los datos ya puestos (#u=usuario&c=clave): entra directo y se borra de la barra
+(() => {
+  const h = new URLSearchParams(location.hash.slice(1)), u = (h.get('u') || '').trim().toLowerCase(), c = (h.get('c') || '').trim().toUpperCase();
+  if (!u) return;
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
+  if (c && (!SES || SES.u !== u || SES.c !== c)) { cargar.deLink = true; SES = { u, c }; D = null; localStorage.setItem('pv-ses', JSON.stringify(SES)); localStorage.removeItem('pv-datos'); }
+  else if (!c && !SES) SES = null, pantallaLogin.u = u;
+})();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (!SES) pantallaLogin();
 else { if (D) pintar(); else $('#app').innerHTML = '<div class="vacio" style="margin-top:30vh">Cargando…</div>'; cargar(); arrancar(); }
