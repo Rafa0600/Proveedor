@@ -24,6 +24,8 @@
   .cards{display:flex;gap:6px;margin-bottom:10px}
   .card{flex:1;background:#fff;border-radius:10px;padding:6px 8px;display:flex;align-items:baseline;justify-content:center;gap:6px;box-shadow:0 1px 2px rgba(0,0,0,.08);cursor:pointer;border:2px solid transparent;white-space:nowrap}
   .card.sel{border-color:var(--az2)}
+  .cards.tres .card{flex-direction:column;align-items:center;gap:0;white-space:normal;text-align:center;padding:6px 4px;font-size:12px;line-height:1.15}
+  .cards.tres .card b{font-size:22px}
   .card b{font-size:18px;line-height:1.1}
   .card span{font-size:12px;font-weight:700;color:var(--gr)}
   .ib.girando{animation:gira .8s linear infinite}@keyframes gira{to{transform:rotate(360deg)}}
@@ -157,6 +159,7 @@ const EST = {
   pendiente: { ic: '📦', bg: '#fff7ed', fg: '#e65100', txt: 'En tu depósito' },
   ok: { ic: '✓', bg: '#dcfce7', fg: '#2e7d32', txt: 'Llegó' },
   camino: { ic: '🚚', bg: '#e0f2fe', fg: '#0369a1', txt: 'En camino' },
+  desp: { ic: '🚚', bg: '#e2e8f0', fg: '#334155', txt: 'Despachado' },
 };
 const EST_PDF = { pendiente: '⏳ Esperando a la PC', tomado: '📲 Escaneando…', listo: '✓ Terminado', cancelado: '✕ Cancelado' };
 function pdfsHtml() {
@@ -181,14 +184,15 @@ function flexHtml() {
   const F = D.flex || [];
   const q = busca.replace(/\D/g, ''), qn = /[a-záéíóúñ]/i.test(busca) ? busca.trim().toLowerCase() : '';
   const filt = (arr) => qn ? arr.filter(x => (x.dest + ' ' + x.loc + ' ' + x.partido + ' ' + x.barrio).toLowerCase().includes(qn)) : q ? arr.filter(x => x.id.includes(q)) : arr;
-  const dep = F.filter(x => x.estado !== 'ok'), ok = F.filter(x => x.estado === 'ok');
+  const dep = F.filter(x => x.estado !== 'ok' && !x.sal), ok = F.filter(x => x.estado === 'ok' && !x.sal), desp = F.filter(x => x.sal);
   const card = (k, n, txt, col) => '<div class="card' + (filtro === k ? ' sel' : '') + '" data-f="' + k + '"><b style="color:' + col + '">' + n + '</b><span>' + txt + '</span></div>';
   const porZona = {}; ok.forEach(x => { porZona[x.zona] = (porZona[x.zona] || 0) + 1; });
   const total = ok.reduce((a, x) => a + (x.precio || 0), 0);
   const fila = (x, est) => '<div class="it"><div class="ic" style="background:' + EST[est].bg + ';color:' + EST[est].fg + '">' + EST[est].ic + '</div>' +
     '<div class="n"><div class="l1">' + (x.nro ? '<b style="font-family:ui-monospace,monospace;margin-right:6px">#' + String(x.nro).padStart(4, '0') + '</b>' : '') + '<a class="ven" href="https://vendedores.mercadolibre.com.ar/ventas/omni/listado?filters=&sort=DATE_CLOSED_DESC&subFilters=&search=' + x.id + '" target="_blank" rel="noopener">' + numLindo(x.id) + '</a>' +
     (x.dest ? '<span class="nom">' + esc(x.dest) + '</span>' : '') + '</div><small>' + zonaChip(x.zona) + (x.precio ? plata(x.precio) + ' · ' : '') + esc([...new Set([x.barrio || x.partido, x.loc].filter(Boolean).map(t => t.trim()))].filter((t, i, A) => A.findIndex(u => u.toLowerCase() === t.toLowerCase()) === i).join(', ')) +
-    ' · ' + (est === 'ok' ? 'Llegó ' + diaTxt(x.tc) + (x.sal ? ' · 🚚 salió a reparto ' + diaTxt(x.sal) : '') : est === 'falta' ? 'No llegó (' + diaTxt(x.tc) + ')' : 'Subido ' + diaTxt(x.t)) + '</small></div></div>';
+    '<br>' + (est === 'desp' ? '📦 Subido ' + diaTxt(x.t) + (x.tc ? ' → ✓ Llegó ' + diaTxt(x.tc) : '') + ' → <b>🚚 Retiró el cadete ' + diaTxt(x.sal) + '</b>'
+      : est === 'ok' ? '📦 Subido ' + diaTxt(x.t) + ' → <b>✓ Llegó ' + diaTxt(x.tc) + '</b>' : est === 'falta' ? 'No llegó (' + diaTxt(x.tc) + ')' : 'Subido ' + diaTxt(x.t)) + '</small></div></div>';
   const bloque = (k, titulo, arr, estDe) => {
     if ((filtro !== 'todos' && filtro !== k) || (!arr.length && filtro !== k)) return '';
     return '<div class="sec"><span>' + titulo + '</span><span>' + arr.length + '</span></div><div class="lista">' +
@@ -199,13 +203,14 @@ function flexHtml() {
       '<small style="color:var(--gr)">' + ['caba', 'c1', 'c2', 'c3', ''].filter(z => (cu.zonas || {})[z]).map(z => (ZONA[z] || ZONA[''])[0] + ' ' + cu.zonas[z].n + ' = ' + plata(cu.zonas[z].monto)).join(' · ') + '</small>' +
       '<br><button id="bcc">📒 Ver cuenta corriente</button></div>' +
     '<div class="sec"><span>💲 Tus precios por envío</span></div><div class="precios">' + ['caba', 'c1', 'c2', 'c3'].map(z => '<div>' + zonaChip(z) + '<br>' + plata(pr[z]) + '</div>').join('') + '</div>' +
-    '<div class="cards">' + card('pendiente', dep.length, 'En tu depósito', '#e65100') + card('ok', ok.length, 'En el centro ✓', '#2e7d32') + '</div>' +
+    '<div class="cards tres">' + card('pendiente', dep.length, 'En tu depósito', '#e65100') + card('ok', ok.length, 'En el centro de envío', '#2e7d32') + card('desp', desp.length, 'Despachados', '#334155') + '</div>' +
     (ok.length ? '<div class="zonas">' + ['caba', 'c1', 'c2', 'c3', ''].filter(z => porZona[z]).map(z => '<span>' + zonaChip(z) + porZona[z] + '</span>').join('') + '<span>Total ' + plata(total) + '</span></div>' : '') +
     '<input class="buscar" id="bus" placeholder="🔎 Buscar número, nombre o localidad" value="' + esc(busca) + '">' +
     bloque('pendiente', '📦 En tu depósito', filt(dep).sort((a, b) => a.t - b.t), x => x.estado === 'falta' ? 'falta' : 'pendiente') +
     bloque('ok', '✓ En el centro de envío', filt(ok).sort((a, b) => b.tc - a.tc), () => 'ok') +
+    bloque('desp', '🚚 Despachados (los retiró el cadete)', filt(desp).sort((a, b) => b.sal - a.sal), () => 'desp') +
     (F.length ? '' : '<div class="vacio" style="margin-top:20px">Todavía no subiste etiquetas Flex.<br>Tocá <b>🛵 Subir PDF Flex</b> abajo.</div>') +
-    '<div class="leyenda"><b>🛵 Flex:</b> subís el PDF de etiquetas Flex y quedan anotadas con su zona y precio. Cuando las traés, las controlamos y pasan a <b>✓ En el centro</b>: recién ahí se suman a tu cuenta.</div>';
+    '<div class="leyenda"><b>📦 En tu depósito:</b> subiste la etiqueta, todavía no llegó al centro.<br><b>✓ En el centro de envío:</b> lo recibimos y controlamos, está físicamente acá.<br><b>🚚 Despachados:</b> el cadete ya lo retiró del centro para entregarlo.<br>Se cobra desde que subís la etiqueta (zona y precio de arriba).</div>';
 }
 async function verCuentaCte() {
   const v = document.createElement('div'); v.id = 'ccv'; v.innerHTML = '<div><div class="vacio">Cargando tu cuenta…</div></div>'; document.body.appendChild(v);
@@ -225,7 +230,8 @@ function pintar() {
   const P = D.paquetes || [], C = D.enCamino || [], perm = D.permisos || {};
   // en tu depósito = lo que está en la lista sin controlar + lo que mandaste por PDF y todavía no figura en la lista
   const sinCtl = P.filter(x => x.estado !== 'ok').concat(C.filter(c => !P.some(x => x.id === c.id)).map(c => Object.assign({}, c, { pdf: 1 })));
-  const cuenta = { ok: P.filter(x => x.estado === 'ok').length, pendiente: sinCtl.length };
+  const DS = D.despachados || [];
+  const cuenta = { ok: P.filter(x => x.estado === 'ok').length, pendiente: sinCtl.length, desp: DS.length };
   const card = (k, n, txt, col) => '<div class="card' + (filtro === k ? ' sel' : '') + '" data-f="' + k + '"><b style="color:' + col + '">' + n + '</b><span>' + txt + '</span></div>';
   const q = busca.replace(/\D/g, ''), qn = /[a-záéíóúñ]/i.test(busca) ? busca.trim().toLowerCase() : '';
   const filt = (arr) => qn ? arr.filter(x => (x.nom || '').toLowerCase().includes(qn)) : q ? arr.filter(x => x.id.includes(q)) : arr;
@@ -241,14 +247,15 @@ function pintar() {
     '<header><div class="fila"><h1>📦 ' + esc((D.provs || []).join(' · ') || D.usuario) + '</h1><button class="ib" id="bref">↻</button><button class="ib" id="bsal">Salir</button></div>' +
     '<small>Actualizado ' + (D.ahora ? hora(D.ahora) + ':' + String(new Date(D.ahora).getSeconds()).padStart(2, '0') : '') + (D.stockT ? ' · lista del centro ' + haceTxt(D.stockT) : '') + '</small></header>' +
     '<main>' + instalarHtml() + (perm.flex ? '<div class="tabs"><button data-v="colecta"' + (vista !== 'flex' ? ' class="on"' : '') + '>📦 Colecta</button><button data-v="flex"' + (vista === 'flex' ? ' class="on"' : '') + '>🛵 Flex</button></div>' : '') +
-    (perm.flex && vista === 'flex' ? soltarHtml(perm) + flexHtml() + '</main>' : soltarHtml(perm) + '<div class="cards">' + card('pendiente', cuenta.pendiente, 'En tu depósito', '#e65100') +
-      card('ok', cuenta.ok, 'En el centro ✓', '#2e7d32') + '</div>' +
+    (perm.flex && vista === 'flex' ? soltarHtml(perm) + flexHtml() + '</main>' : soltarHtml(perm) + '<div class="cards tres">' + card('pendiente', cuenta.pendiente, 'En tu depósito', '#e65100') +
+      card('ok', cuenta.ok, 'En el centro de envío', '#2e7d32') + card('desp', cuenta.desp, 'Despachados', '#334155') + '</div>' +
     '<input class="buscar" id="bus" placeholder="🔎 Buscar número o nombre" value="' + esc(busca) + '">' +
     pdfsHtml() +
     bloque('pendiente', '📦 En tu depósito', filt(sinCtl).sort(orden), x => (x.pdf ? 'Mandado por PDF ' : 'Registrado ') + (x.t ? diaTxt(x.t) : '')) +
     bloque('ok', '✓ En el centro de envío', filt(P.filter(x => x.estado === 'ok')).sort((a, b) => b.tc - a.tc), x => 'Llegó ' + diaTxt(x.tc)) +
+    bloque('desp', '🚚 Despachados (se los llevó la colecta)', filt(DS).sort((a, b) => b.tc - a.tc), x => 'Llegó ' + diaTxt(x.tc) + ' → 🚚 salió con la colecta de Mercado Libre') +
     (P.length || sinCtl.length ? '' : '<div class="vacio" style="margin-top:20px">No tenés paquetes en el centro ahora.</div>') +
-    '<div class="leyenda"><b>📦 En tu depósito:</b> ya figura <b>en camino</b> en Mercado Libre (sin demora para vos), todavía no llegó al centro.<br><b>✓ En el centro:</b> lo escaneamos al llegar, está físicamente acá. Lo que traés directo al local (sin PDF) aparece acá directamente.' +
+    '<div class="leyenda"><b>📦 En tu depósito:</b> ya figura <b>en camino</b> en Mercado Libre (sin demora para vos), todavía no llegó al centro.<br><b>✓ En el centro:</b> lo escaneamos al llegar, está físicamente acá. Lo que traés directo al local (sin PDF) aparece acá directamente.<br><b>🚚 Despachados:</b> ya salió del centro con la colecta de Mercado Libre (últimos 3 días).' +
       (perm.pdf ? '<br><b>📄 Subir PDF (Colecta):</b> la PC del centro escanea tus etiquetas en Mercado Libre (solo las de tus Seller ID habilitados).' : '') + '</div></main>') +
     (perm.pdf || perm.flex ? '<div class="barra">' +
       (perm.pdf ? '<button class="bt ve" id="bpdf">📄 Subir PDF<small>Colecta · Despacho</small></button>' : '') +
