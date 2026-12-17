@@ -160,6 +160,7 @@ const EST = {
   ok: { ic: '✓', bg: '#dcfce7', fg: '#2e7d32', txt: 'Llegó' },
   camino: { ic: '🚚', bg: '#e0f2fe', fg: '#0369a1', txt: 'En camino' },
   desp: { ic: '🚚', bg: '#e2e8f0', fg: '#334155', txt: 'Despachado' },
+  dev: { ic: '↩', bg: '#f5f3ff', fg: '#5b21b6', txt: 'Devuelto' },
 };
 const EST_PDF = { pendiente: '⏳ Esperando a la PC', tomado: '📲 Escaneando…', listo: '✓ Terminado', cancelado: '✕ Cancelado' };
 function pdfsHtml() {
@@ -184,14 +185,16 @@ function flexHtml() {
   const F = D.flex || [];
   const q = busca.replace(/\D/g, ''), qn = /[a-záéíóúñ]/i.test(busca) ? busca.trim().toLowerCase() : '';
   const filt = (arr) => qn ? arr.filter(x => (x.dest + ' ' + x.loc + ' ' + x.partido + ' ' + x.barrio).toLowerCase().includes(qn)) : q ? arr.filter(x => x.id.includes(q)) : arr;
-  const dep = F.filter(x => x.estado !== 'ok' && !x.sal), ok = F.filter(x => x.estado === 'ok' && !x.sal), desp = F.filter(x => x.sal);
+  const devs = F.filter(x => x.estado === 'dev'), G = F.filter(x => x.estado !== 'dev');   // ↩ devueltos: ya no están pendientes
+  const dep = G.filter(x => x.estado !== 'ok' && !x.sal), ok = G.filter(x => x.estado === 'ok' && !x.sal), desp = G.filter(x => x.sal);
   const card = (k, n, txt, col) => '<div class="card' + (filtro === k ? ' sel' : '') + '" data-f="' + k + '"><b style="color:' + col + '">' + n + '</b><span>' + txt + '</span></div>';
   const porZona = {}; ok.forEach(x => { porZona[x.zona] = (porZona[x.zona] || 0) + 1; });
   const total = ok.reduce((a, x) => a + (x.precio || 0), 0);
   const fila = (x, est) => '<div class="it"><div class="ic" style="background:' + EST[est].bg + ';color:' + EST[est].fg + '">' + EST[est].ic + '</div>' +
     '<div class="n"><div class="l1">' + (x.nro ? '<b style="font-family:ui-monospace,monospace;margin-right:6px">#' + String(x.nro).padStart(4, '0') + '</b>' : '') + '<a class="ven" href="https://vendedores.mercadolibre.com.ar/ventas/omni/listado?filters=&sort=DATE_CLOSED_DESC&subFilters=&search=' + x.id + '" target="_blank" rel="noopener">' + numLindo(x.id) + '</a>' +
     (x.dest ? '<span class="nom">' + esc(x.dest) + '</span>' : '') + '</div><small>' + zonaChip(x.zona) + (x.precio ? plata(x.precio) + ' · ' : '') + esc([...new Set([x.barrio || x.partido, x.loc].filter(Boolean).map(t => t.trim()))].filter((t, i, A) => A.findIndex(u => u.toLowerCase() === t.toLowerCase()) === i).join(', ')) +
-    '<br>' + (est === 'desp' ? '📦 Subido ' + diaTxt(x.t) + (x.tc ? ' → ✓ Llegó ' + diaTxt(x.tc) : '') + ' → <b>🚚 Retiró el cadete ' + diaTxt(x.sal) + '</b>'
+    '<br>' + (est === 'dev' ? '<b>↩ Te lo devolvimos ' + diaTxt(x.tc) + '</b>' + (x.dev ? ' · ' + ({ cancelado: 'cancelaste el envío', otro: 'otro motivo' }[x.dev.motivo] || '') + (x.dev.nota ? ' (' + esc(x.dev.nota) + ')' : '') + (x.dev.monto ? ' · se descontaron ' + plata(x.dev.monto) : '') : '')
+      : est === 'desp' ? '📦 Subido ' + diaTxt(x.t) + (x.tc ? ' → ✓ Llegó ' + diaTxt(x.tc) : '') + ' → <b>🚚 Retiró el cadete ' + diaTxt(x.sal) + '</b>'
       : est === 'ok' ? '📦 Subido ' + diaTxt(x.t) + ' → <b>✓ Llegó ' + diaTxt(x.tc) + '</b>' : est === 'falta' ? 'No llegó (' + diaTxt(x.tc) + ')' : 'Subido ' + diaTxt(x.t)) + '</small></div></div>';
   const bloque = (k, titulo, arr, estDe) => {
     if ((filtro !== 'todos' && filtro !== k) || (!arr.length && filtro !== k)) return '';
@@ -213,6 +216,7 @@ function flexHtml() {
     bloque('pendiente', '📦 En tu depósito', filt(dep).sort((a, b) => a.t - b.t), x => x.estado === 'falta' ? 'falta' : 'pendiente') +
     bloque('ok', '✓ En el centro de envío', filt(ok).sort((a, b) => b.tc - a.tc), () => 'ok') +
     bloque('desp', '🚚 Despachados (los retiró el cadete)', filt(desp).sort((a, b) => b.sal - a.sal), () => 'desp') +
+    (devs.length && filtro === 'todos' ? bloque('todos', '↩ Devueltos (no se envían)', filt(devs).sort((a, b) => b.tc - a.tc), () => 'dev') : '') +
     (F.length ? '' : '<div class="vacio" style="margin-top:20px">Todavía no subiste etiquetas Flex.<br>Tocá <b>🛵 Subir PDF Flex</b> abajo.</div>') +
     '<div class="leyenda"><b>📦 En tu depósito:</b> subiste la etiqueta, todavía no llegó al centro.<br><b>✓ En el centro de envío:</b> lo recibimos y controlamos, está físicamente acá.<br><b>🚚 Despachados:</b> el cadete ya lo retiró del centro para entregarlo.<br>Se cobra desde que subís la etiqueta (zona y precio de arriba).</div>';
 }
@@ -224,6 +228,7 @@ async function verCuentaCte() {
     '<div class="cta"><span style="color:var(--gr)">' + (m.saldo > 0 ? 'Debés' : m.saldo < 0 ? 'Tenés a favor' : 'Estás al día') + '</span><b class="m" style="color:' + (m.saldo > 0 ? '#c62828' : '#2e7d32') + '">' + plata(Math.abs(m.saldo)) + '</b></div>' +
     (m.movs.length ? m.movs.slice().reverse().map(x => '<div class="mv"><div style="flex:1">' +
       (x.tipo === 'cargo' ? '🛵 <b>' + x.n + ' envío' + (x.n === 1 ? '' : 's') + '</b> · ' + x.dia.split('-').reverse().slice(0, 2).join('/') + '<br><small style="color:var(--gr)">' + ['caba', 'c1', 'c2', 'c3', ''].filter(z => x.zonas[z]).map(z => (ZONA[z] || ZONA[''])[0] + ' ' + x.zonas[z].n + ' = ' + plata(x.zonas[z].monto)).join(' · ') + '</small>'
+        : x.tipo === 'dev' ? '↩ <b>Devuelto</b> · ' + diaTxt(x.t) + '<br><small style="color:var(--gr)">' + esc(x.nota) + '</small>'
         : '💵 <b>Pago</b> · ' + diaTxt(x.t) + (x.nota ? '<br><small style="color:var(--gr)">' + esc(x.nota) + '</small>' : '')) +
       '</div><div style="text-align:right"><b style="color:' + (x.tipo === 'cargo' ? '#c62828' : '#2e7d32') + '">' + (x.tipo === 'cargo' ? '+' : '−') + plata(x.monto) + '</b><br><small style="color:var(--gr)">saldo ' + plata(x.saldo) + '</small></div></div>').join('')
       : '<div class="vacio">Todavía no hay movimientos.</div>') +
