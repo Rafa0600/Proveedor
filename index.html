@@ -172,7 +172,7 @@ function pdfsHtml() {
         ? (c.prueba || 0) + ' se hubieran escaneado · ' + (c.repetido || 0) + ' ya estaban'
         : (c.ok || 0) + ' escaneados · ' + (c.repetido || 0) + ' ya estaban' + (hechos - (c.ok || 0) - (c.repetido || 0) > 0 ? ' · ' + (hechos - (c.ok || 0) - (c.repetido || 0)) + ' con error' : '');
       return '<div class="it"><div class="ic" style="background:' + (t.prueba ? '#f3e5f5' : '#e0f2fe') + '">' + (t.prueba ? '🧪' : '📄') + '</div><div class="n" style="font-family:system-ui;font-size:15px">' +
-        esc(String(t.nombre || '').replace(/^.*· /, '')) + '<small>' + diaTxt(t.creado) + ' · ' + (EST_PDF[t.estado] || t.estado) + ' · ' + hechos + ' de ' + t.total + '<br>' + det + '</small></div>' +
+        esc(String(t.nombre || '').replace(/^.*· /, '')) + '<small>' + diaTxt(t.creado) + ' · ' + (t.estado === 'pendiente' && D.ocupado ? '⏸ En espera: el centro está recibiendo paquetes (arranca solo)' : (EST_PDF[t.estado] || t.estado)) + ' · ' + hechos + ' de ' + t.total + '<br>' + det + '</small></div>' +
         (t.estado === 'pendiente' ? '<button class="x" data-cpdf="' + t.id + '">Cancelar</button>' : '') + '</div>';
     }).join('') + '</div>';
 }
@@ -199,7 +199,11 @@ function flexHtml() {
       (arr.length ? arr.map(x => fila(x, estDe(x))).join('') : '<div class="vacio">Nada acá.</div>') + '</div>';
   };
   const cu = D.flexCuenta || { saldo: 0, zonas: {} }, pr = D.flexPrecios || {};
-  return '<div class="cta"><span style="color:var(--gr)">' + (cu.saldo > 0 ? 'Debés' : cu.saldo < 0 ? 'Tenés a favor' : 'Estás al día') + '</span><b class="m" style="color:' + (cu.saldo > 0 ? '#c62828' : '#2e7d32') + '">' + plata(Math.abs(cu.saldo)) + '</b>' +
+  const EC = { espera: '⏸ Recibido · en espera (el centro está recibiendo paquetes; se carga solo)', procesando: '⏳ Cargando…', hecho: '✓ Cargado', error: '⚠ No se pudo cargar: el centro lo está revisando', descartado: '✕ Descartado por el centro' };
+  const cola = (D.flexCola || []).filter(x => x.estado !== 'hecho' || Date.now() - x.t < 3600000);
+  const colaHtml = cola.length ? '<div class="sec"><span>📄 Tus PDF Flex</span></div><div class="lista">' + cola.map(x => '<div class="it"><div class="ic" style="background:#fef9c3">📄</div><div class="n" style="font-family:system-ui;font-size:15px">' +
+    esc(x.nombre || 'PDF') + '<small>' + diaTxt(x.t) + ' · ' + (EC[x.estado] || x.estado) + (x.estado === 'hecho' ? ' · ' + x.n + ' etiquetas' : '') + '</small></div></div>').join('') + '</div>' : '';
+  return colaHtml + '<div class="cta"><span style="color:var(--gr)">' + (cu.saldo > 0 ? 'Debés' : cu.saldo < 0 ? 'Tenés a favor' : 'Estás al día') + '</span><b class="m" style="color:' + (cu.saldo > 0 ? '#c62828' : '#2e7d32') + '">' + plata(Math.abs(cu.saldo)) + '</b>' +
       '<small style="color:var(--gr)">' + ['caba', 'c1', 'c2', 'c3', ''].filter(z => (cu.zonas || {})[z]).map(z => (ZONA[z] || ZONA[''])[0] + ' ' + cu.zonas[z].n + ' = ' + plata(cu.zonas[z].monto)).join(' · ') + '</small>' +
       '<br><button id="bcc">📒 Ver cuenta corriente</button></div>' +
     '<div class="sec"><span>💲 Tus precios por envío</span></div><div class="precios">' + ['caba', 'c1', 'c2', 'c3'].map(z => '<div>' + zonaChip(z) + '<br>' + plata(pr[z]) + '</div>').join('') + '</div>' +
@@ -552,7 +556,9 @@ async function leerFlex(files) {
     prog('🛵 Subiendo ' + v.nuevos.length + ' etiquetas…', 70);
     const r = await api('flex', { items, nombre });
     await guardarPdfs(files, 'flex', r.nuevos.length);
-    prog('✓ Subidas: ' + r.nuevos.length + ' etiquetas Flex', 100, true);
+    if (r.espera) { prog('⏸ Recibido · en espera: el centro está recibiendo paquetes', 100, true);
+      alert('✓ Tu PDF llegó al centro (' + r.nuevos.length + ' etiquetas).\n\n⏸ Ahora están recibiendo paquetes: tus etiquetas se cargan solas apenas terminen. No hace falta volver a subirlo.'); }
+    else prog('✓ Subidas: ' + r.nuevos.length + ' etiquetas Flex', 100, true);
     vista = 'flex'; localStorage.setItem('pv-vista', vista); filtro = 'todos';
     cargar();
   } catch (e) { progFin(); alert('No se pudo subir (' + (e.codigo || e.message) + ').'); }
