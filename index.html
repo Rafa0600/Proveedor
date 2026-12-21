@@ -253,9 +253,9 @@ function pintar() {
   };
   const orden = (a, b) => (a.t || 0) - (b.t || 0);
   $('#app').innerHTML =
-    '<header><div class="fila"><h1>📦 ' + esc((D.provs || []).join(' · ') || D.usuario) + '</h1><button class="ib" id="bref">↻</button><button class="ib" id="bsal">Salir</button></div>' +
+    '<header><div class="fila"><h1 id="bnom" style="cursor:pointer" title="Cambiar el nombre de tu negocio">📦 ' + esc(D.oficial || D.usuario) + (D.oficial ? ' <small style="font-size:13px;opacity:.6">✏️</small>' : '') + '</h1><button class="ib" id="bref">↻</button><button class="ib" id="bsal">Salir</button></div>' +
     '<small>Actualizado ' + (D.ahora ? hora(D.ahora) + ':' + String(new Date(D.ahora).getSeconds()).padStart(2, '0') : '') + (D.stockT ? ' · lista del centro ' + haceTxt(D.stockT) : '') + '</small></header>' +
-    '<main>' + instalarHtml() + (perm.flex ? '<div class="tabs"><button data-v="colecta"' + (vista !== 'flex' ? ' class="on"' : '') + '>📦 Colecta</button><button data-v="flex"' + (vista === 'flex' ? ' class="on"' : '') + '>🛵 Flex</button></div>' : '') +
+    '<main>' + nombreHtml() + instalarHtml() + (perm.flex ? '<div class="tabs"><button data-v="colecta"' + (vista !== 'flex' ? ' class="on"' : '') + '>📦 Colecta</button><button data-v="flex"' + (vista === 'flex' ? ' class="on"' : '') + '>🛵 Flex</button></div>' : '') +
     (perm.flex && vista === 'flex' ? soltarHtml(perm) + flexHtml() + '</main>' : soltarHtml(perm) + '<div class="cards tres">' + card('pendiente', cuenta.pendiente, 'En tu depósito', '#e65100') +
       card('ok', cuenta.ok, 'En el centro de envío', '#2e7d32') + card('desp', cuenta.desp, 'Despachados', '#334155') + '</div>' +
     '<input class="buscar" id="bus" placeholder="🔎 Buscar número o nombre" value="' + esc(busca) + '">' +
@@ -270,6 +270,8 @@ function pintar() {
       (perm.pdf ? '<button class="bt ve" id="bpdf">📄 Subir PDF<small>Colecta · Despacho</small></button>' : '') +
       (perm.flex ? '<button class="bt" id="bflex" style="background:#e65100">🛵 Subir PDF<small>Flex</small></button>' : '<button class="bt off" id="bflex">🛵 Subir PDF<small>Flex · sin habilitar</small></button>') + '</div>' : '');
   $('#bref').onclick = () => cargar(true);
+  $('#bnom').onclick = () => pedirNombre();
+  if ($('#nomOk')) { const ir = () => guardarNombre($('#nomIn').value, $('#nomOk')); $('#nomOk').onclick = ir; $('#nomIn').onkeydown = (e) => { if (e.key === 'Enter') ir(); }; }
   $('#bsal').onclick = salir;
   const b = $('#bus'); b.oninput = () => { busca = b.value; const pos = b.selectionStart; pintar(); const nb = $('#bus'); nb.focus(); try { nb.setSelectionRange(pos, pos); } catch (_) {} };
   document.querySelectorAll('[data-f]').forEach(el => el.onclick = () => { filtro = filtro === el.dataset.f ? 'todos' : el.dataset.f; pintar(); });
@@ -644,6 +646,25 @@ window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); pedi
 window.addEventListener('appinstalled', () => { pedidoInst = null; localStorage.setItem('pv-inst-no', '1'); if (D) pintar(); });
 const yaInstalada = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const esIphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+// 🏷 nombre de su negocio: es el que figura en su cuenta corriente y en lo que le manda el centro por WhatsApp
+function nombreHtml() {
+  if (D.oficial) return '';
+  return '<div class="inst" style="display:block;background:#fff7ed;border:2px solid #fb923c"><b style="font-size:16px">🏷 ¿Cómo se llama tu negocio?</b>' +
+    '<div style="font-size:13px;color:var(--gr);margin:4px 0 8px">Así figura en tu cuenta corriente y en los resúmenes que te mandamos.</div>' +
+    '<div style="display:flex;gap:6px"><input id="nomIn" maxlength="60" placeholder="Ej. Tienda Sol, Distribuidora XX…" style="flex:1;min-width:0;padding:10px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px">' +
+    '<button id="nomOk" style="border:0;border-radius:10px;background:#e65100;color:#fff;font-weight:800;padding:0 16px">Guardar</button></div></div>';
+}
+async function guardarNombre(v, btn) {
+  v = String(v || '').trim().replace(/\s+/g, ' ');
+  if (v.length < 2) { toast('Escribí el nombre de tu negocio'); return false; }
+  if (btn) btn.disabled = true;
+  try { const r = await api('nombre', { nombre: v }); D.oficial = r.oficial; guardarD(); pintar(); toast('✓ Listo: ' + r.oficial); return true; }
+  catch (_) { toast('No se pudo guardar, probá de nuevo'); if (btn) btn.disabled = false; return false; }
+}
+function pedirNombre() {
+  const v = prompt('Nombre de tu negocio (así figura en tu cuenta y en los resúmenes):', D.oficial || '');
+  if (v !== null && v.trim() && v.trim() !== D.oficial) guardarNombre(v);
+}
 function instalarHtml() {
   if (yaInstalada() || localStorage.getItem('pv-inst-no')) return '';
   return '<div class="inst"><span style="font-size:26px">📲</span><b>Instalá la app<br><small style="font-weight:500;color:var(--gr)">Te queda el ícono en ' + (matchMedia('(pointer:coarse)').matches ? 'la pantalla del celu' : 'el escritorio') + '</small></b>' +
